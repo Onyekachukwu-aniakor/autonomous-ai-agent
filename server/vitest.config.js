@@ -6,6 +6,14 @@ export default defineConfig({
     globalSetup: ['tests/helpers/mongo.js'],
     // Takes priority over .env, so tests can never reach the real database.
     // Database tests use the temporary server started in tests/helpers/mongo.js.
-    env: { MONGODB_URI: 'mongodb://127.0.0.1:1/test' },
+    env: {
+      MONGODB_URI: 'mongodb://127.0.0.1:1/test',
+      SERVER_URL: 'https://server.test',
+      JWT_SECRET: 'test-jwt-secret-that-is-long-enough',
+      CARRIER_WEBHOOK_SECRET: 'test-carrier-secret',
+      ZENDESK_WEBHOOK_SECRET: 'test-zendesk-secret',
+      QSTASH_CURRENT_SIGNING_KEY: 'test-qstash-current-key',
+      QSTASH_NEXT_SIGNING_KEY: 'test-qstash-next-key',
+    },
   },
 });

@@ -6,6 +6,16 @@ afterEach(() => {
 });
 
 describe('environment settings', () => {
+  it.each([
+    ['JWT_SECRET', 'too-short'],
+    ['ZENDESK_WEBHOOK_SECRET', 'dGhpc19zZWNyZXRfaXNfZm9yX3Rlc3Rpbmdfb25seQ=='],
+  ])('rejects an unsafe %s', async (name, value) => {
+    vi.resetModules();
+    vi.stubEnv(name, value);
+
+    await expect(import('../config/env.js')).rejects.toThrow(name);
+  });
+
   it('rejects a bad MONGODB_URI without printing its value', async () => {
     vi.resetModules();
     vi.stubEnv('MONGODB_URI', 'my-secret-value');

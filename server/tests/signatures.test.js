@@ -1,0 +1,85 @@
+import { createHash, createHmac } from 'node:crypto';
+import jwt from 'jsonwebtoken';
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { env } from '../config/env.js';
+import app from '../server.js';
+
+// A verified request reaches the placeholder handler, which answers 501.
+const VERIFIED = 501;
+const body = '{"id": "evt_1",  "note": "late \u2013 snow"}'; // odd spacing: must be checked as sent
+
+const post = (path, headers, content = body) =>
+  request(app).post(path).set({ 'Content-Type': 'application/json', ...headers }).send(content);
+const hmac = (secret, content, encoding) =>
+  createHmac('sha256', secret).update(content).digest(encoding);
+
+describe('carrier webhook', () => {
+  const signed = (content = body, secret = env.CARRIER_WEBHOOK_SECRET) => ({
+    'x-carrier-signature': hmac(secret, content, 'hex'),
+  });
+  const path = '/api/webhooks/carrier';
+
+  it('accepts a correct signature', async () => {
+    expect((await post(path, signed())).status).toBe(VERIFIED);
+  });
+
+  it('rejects missing, wrong and tampered requests', async () => {
+    expect((await post(path, {})).status).toBe(401);
+    expect((await post(path, { 'x-carrier-signature': 'abc' })).status).toBe(401);
+    expect((await post(path, signed(body, env.ZENDESK_WEBHOOK_SECRET))).status).toBe(401);
+    expect((await post(path, signed(), body.replace('evt_1', 'evt_2'))).status).toBe(401);
+  });
+
+  it('checks the signature before parsing the body', async () => {
+    expect((await post(path, {}, '{bad')).status).toBe(401);
+    expect((await post(path, signed('{bad'), '{bad')).status).toBe(400);
+  });
+});
+
+describe('zendesk webhook', () => {
+  const timestamp = '2026-12-24T10:00:00Z';
+  const path = '/api/webhooks/zendesk';
+  const signed = {
+    'x-zendesk-webhook-signature-timestamp': timestamp,
+    'x-zendesk-webhook-signature': hmac(env.ZENDESK_WEBHOOK_SECRET, timestamp + body, 'base64'),
+  };
+
+  it('accepts a correct signature', async () => {
+    expect((await post(path, signed)).status).toBe(VERIFIED);
+  });
+
+  it('rejects missing, tampered and re-dated requests', async () => {
+    const redated = { ...signed, 'x-zendesk-webhook-signature-timestamp': '2026-12-25T10:00:00Z' };
+
+    expect((await post(path, {})).status).toBe(401);
+    expect((await post(path, signed, '{}')).status).toBe(401);
+    expect((await post(path, redated)).status).toBe(401);
+  });
+});
+
+describe('QStash jobs', () => {
+  const path = '/api/jobs/example';
+  // Builds the token QStash sends, as described in the Upstash signature docs.
+  const signed = ({ key = env.QSTASH_CURRENT_SIGNING_KEY, content = body, url = path, expiresIn = 300 } = {}) => ({
+    'upstash-signature': jwt.sign(
+      { body: createHash('sha256').update(content).digest('base64url') },
+      key,
+      { issuer: 'Upstash', subject: new URL(url, env.SERVER_URL).href, expiresIn, notBefore: 0 },
+    ),
+  });
+
+  it('accepts the current key, the next key and an empty body', async () => {
+    expect((await post(path, signed())).status).toBe(VERIFIED);
+    expect((await post(path, signed({ key: env.QSTASH_NEXT_SIGNING_KEY }))).status).toBe(VERIFIED);
+    expect((await post(path, signed({ content: '' }), '')).status).toBe(VERIFIED);
+  });
+
+  it('rejects missing, forged, expired, tampered and misdirected requests', async () => {
+    expect((await post(path, {})).status).toBe(401);
+    expect((await post(path, signed({ key: 'someone-elses-key' }))).status).toBe(401);
+    expect((await post(path, signed({ expiresIn: -60 }))).status).toBe(401);
+    expect((await post(path, signed(), '{}')).status).toBe(401);
+    expect((await post(path, signed({ url: '/api/jobs/other' }))).status).toBe(401);
+  });
+});

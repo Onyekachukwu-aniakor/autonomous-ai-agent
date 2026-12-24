@@ -1,6 +1,6 @@
 # Project Scope: Autonomous Delivery Delay Agent
 
-**Status:** phases 1 to 3 are done. Next: phase 4.
+**Status:** phases 1 to 4 are done. Next: phase 5.
 
 ## Goal
 
@@ -103,15 +103,16 @@ Autonomous AI Agent/
 |  |- config/                db, env, claude
 |  |- models/                Model: User, Customer, Order, Shipment,
 |  |                         DelayCase, Incident, AgentRun, Approval,
-|  |                         WebhookEvent, Outbox, Settings
+|  |                         WebhookEvent, Outbox, Settings, LoginAttempt
 |  |- routes/                URLs only
-|  |- middleware/            auth, role, validate, error, verifyCarrier,
-|  |                         verifyQstash, verifyZendesk
+|  |- middleware/            auth, role, validate, database, error,
+|  |                         signature, verifyCarrier, verifyQstash,
+|  |                         verifyZendesk
 |  |- validators/            Zod schemas
 |  |- controllers/           Umbrella for everything controller-related
 |  |  |- handlers/           auth, case, approval, incident, settings,
 |  |  |                      metrics, webhook, job
-|  |  |- services/           delay, case, incident, ticket, outbox,
+|  |  |- services/           auth, delay, case, incident, ticket, outbox,
 |  |  |                      followUp, metrics
 |  |  |- policies/           approval, factCheck, contactRules, offSwitch
 |  |  |- integrations/       carrier, zendesk, qstash (plus fake versions)
@@ -190,6 +191,8 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 | Other `/api/*` routes | Staff | JWT cookie and role check (login is public) |
 
 - Each caller has its own secret.
+- Logins last 8 hours. After 10 tries for one email in a 15-minute window, more are refused until the window ends.
+- There is no public sign-up: staff are added with `npm run create-user`.
 - Webhook, carrier and customer text is untrusted input to the agent. Permissions are enforced in code, not in the prompt.
 - The agent's investigation tools are read-only.
 - Agent runs have limits on steps and spend.

@@ -4,6 +4,7 @@ import './Approval.js';
 import './Customer.js';
 import './DelayCase.js';
 import './Incident.js';
+import './LoginAttempt.js';
 import './Order.js';
 import './Outbox.js';
 import './Settings.js';

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules), 2 (setup) and 3 (models, sample data, fake carrier and Zendesk) are done. The server has only `/api/health`, and the client has one status page. Empty folders hold a `.gitkeep` until their phase; the services, policies and agent described below are planned, not built.
+Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk) and 4 (security) are done. The server has `/api/health` and `/api/auth` (login, logout, me). The webhook and job routes check signatures, then answer 501 until phases 6 and 9. The client has one status page and no login page yet (phase 10). Empty folders hold a `.gitkeep` until their phase; the policies, agent and most services described below are planned, not built.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -22,11 +22,12 @@ Read both before starting a phase.
 | Test | `npm test` | none yet |
 | Build | not needed | `npm run build` |
 | Load sample data | `npm run seed` (writes to the database in `.env`) | - |
+| Add a staff login | `npm run create-user` (interactive; needs a real terminal) | - |
 
 - One test file: `npx vitest run tests/server.test.js`
 - One test by name: `npx vitest run -t "returns 503"`
 
-The server needs `MONGODB_URI` in `server/.env`. Tests override it in `vitest.config.js` so they never reach the real database; keep it that way. Tests that need MongoDB call `useDatabase()` from `tests/helpers/`, which uses a temporary in-memory server. Its version is pinned in `package.json` to a copy cached outside OneDrive. Port 5000 is taken by Windows on this machine, which is why the server uses 5050. The Vite proxy must match.
+The server will not start unless every setting in `config/env.js` is valid; `.env.example` lists them. Tests override them in `vitest.config.js` so they never reach the real database or use real secrets; add new settings there too. Tests that need MongoDB call `useDatabase()` from `tests/helpers/`, which uses a temporary in-memory server. Its version is pinned in `package.json` to a copy cached outside OneDrive. Port 5000 is taken by Windows on this machine, which is why the server uses 5050. The Vite proxy must match.
 
 ## What this is
 
@@ -53,11 +54,20 @@ Flow: carrier webhook or QStash schedule → delay rules in code → one `DelayC
 - **Import integrations from their `index.js`**, never the fake directly (seeding and tests excepted). The fake Zendesk allows duplicate tickets on purpose, as the real one does.
 - **`scripts/sampleData.js` gives each parcel an `expected` delay result**, for checking the phase 6 delay rules.
 
+## Security conventions
+
+- **Staff routes** use `requireDatabase, requireAuth`, then `requireRole("admin")` where needed. `requireAuth` loads the user on every request, so removing someone takes effect at once.
+- **Validate with `validate({ body, params, query })`** and read `req.valid`, never `req.body`. This also blocks MongoDB operators in input.
+- **Signature-checked routes** run `rawBody`, a `verify*` check, then `parseVerifiedJson`, in that order. All job routes inherit this from `routes/job.routes.js`.
+- **QStash signs the full URL**, so `SERVER_URL` must match the address it calls. Never build that URL from the Host header.
+- **Throw `AppError(status, message)`** from `config/errors.js` for messages the caller may see. Any other error is logged and hidden.
+- **There is no sign-up route.** Staff are added with `npm run create-user`.
+
 ## Constraints that are easy to break
 
 - **No in-process workers, timers or in-memory state on the server.** Vercel functions are short-lived (300s on the free plan). Use QStash for background, delayed and scheduled work, and MongoDB for state.
 - **`server/server.js` is the only entry file.** Vercel also detects `app.js`, `index.js` and their `src/` equivalents, so do not add those.
-- **Signature-checked routes need the raw body.** Register the carrier, Zendesk and QStash routes before `express.json()`.
+- **Signature-checked routes need the raw body.** Keep the carrier, Zendesk and QStash routes above `express.json()` in `server.js`.
 - **The client calls `/api/*` on its own domain**, which `client/vercel.json` forwards to the server. This keeps the JWT cookie first-party. Locally, the Vite dev proxy does the same job. All requests go through the shared Axios instance in `client/src/api/` with `baseURL: "/api"`, never a hard-coded server URL.
 - **Tailwind is v4:** use the `@tailwindcss/vite` plugin, `@import "tailwindcss"` and `@theme` in `index.css`. Do not add `tailwind.config.js`, a PostCSS config or `@tailwind` directives from v3 guides.
 - **React Router is pinned to v7:** install `react-router@7`, because a plain install gets v8, which needs Node 22.22 and this machine has 22.19. Import from `react-router`, not `react-router-dom`, so a later move to v8 is easier.
