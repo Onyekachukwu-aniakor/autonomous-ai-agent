@@ -1,0 +1,30 @@
+import mongoose from 'mongoose';
+
+const { ObjectId } = mongoose.Schema.Types;
+
+const approvalSchema = new mongoose.Schema(
+  {
+    delayCase: { type: ObjectId, ref: 'DelayCase', required: true },
+    agentRun: { type: ObjectId, ref: 'AgentRun', required: true },
+    reasons: {
+      type: [{ type: String, enum: ['high_value', 'refund', 'unclear_cause', 'pilot'] }],
+      validate: { validator: (list) => list.length > 0, message: 'A reason is required' },
+    },
+    draft: { type: String, required: true },
+    // Set only if staff changed the draft. Shows how often drafts are approved unchanged.
+    editedText: String,
+    status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+    decidedBy: { type: ObjectId, ref: 'User' },
+    decidedAt: Date,
+    holdingMessageDueAt: Date,
+  },
+  { timestamps: true },
+);
+
+approvalSchema.index(
+  { delayCase: 1 },
+  { unique: true, partialFilterExpression: { status: 'pending' } },
+);
+approvalSchema.index({ status: 1, createdAt: 1 });
+
+export default mongoose.model('Approval', approvalSchema);

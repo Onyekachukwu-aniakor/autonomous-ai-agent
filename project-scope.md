@@ -1,6 +1,6 @@
 # Project Scope: Autonomous Delivery Delay Agent
 
-**Status:** phases 1 and 2 are done. Next: phase 3.
+**Status:** phases 1 to 3 are done. Next: phase 4.
 
 ## Goal
 

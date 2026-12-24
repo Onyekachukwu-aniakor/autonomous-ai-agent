@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules) and 2 (setup) are done. The server has only `/api/health`, and the client has one status page. Empty folders hold a `.gitkeep` until their phase; the agent, models and integrations described below are planned, not built.
+Phases 1 (rules), 2 (setup) and 3 (models, sample data, fake carrier and Zendesk) are done. The server has only `/api/health`, and the client has one status page. Empty folders hold a `.gitkeep` until their phase; the services, policies and agent described below are planned, not built.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -21,11 +21,12 @@ Read both before starting a phase.
 | Lint | `npm run lint` | `npm run lint` |
 | Test | `npm test` | none yet |
 | Build | not needed | `npm run build` |
+| Load sample data | `npm run seed` (writes to the database in `.env`) | - |
 
 - One test file: `npx vitest run tests/server.test.js`
 - One test by name: `npx vitest run -t "returns 503"`
 
-The server needs `MONGODB_URI` in `server/.env`. Tests override it in `vitest.config.js` so they never reach the real database; keep it that way. Port 5000 is taken by Windows on this machine, which is why the server uses 5050. The Vite proxy must match.
+The server needs `MONGODB_URI` in `server/.env`. Tests override it in `vitest.config.js` so they never reach the real database; keep it that way. Tests that need MongoDB call `useDatabase()` from `tests/helpers/`, which uses a temporary in-memory server. Its version is pinned in `package.json` to a copy cached outside OneDrive. Port 5000 is taken by Windows on this machine, which is why the server uses 5050. The Vite proxy must match.
 
 ## What this is
 
@@ -41,6 +42,16 @@ Flow: carrier webhook or QStash schedule → delay rules in code → one `DelayC
 - **Every customer message passes through the send gate and outbox**, including holding messages, backup templates and follow-ups. Nothing else may post a public Zendesk reply.
 - **Zendesk owns tickets and conversations; MongoDB owns everything else.** There is no `Ticket` model: `DelayCase` stores the Zendesk ticket ID. Zendesk sends the customer emails, so there is no separate email service.
 - **Carrier and Zendesk integrations have fake versions** for local development and tests. Zendesk stays fake until phase 9.
+
+## Data conventions
+
+- **Money is whole pence** (`totalPence`, `highValuePence`), always GBP.
+- **Promised dates and ETAs are `YYYY-MM-DD` text**, not `Date`, so they compare as strings and never shift between time zones. Scan times are real `Date` values.
+- **Unique indexes enforce the idempotency rules.** Create the record and handle error code 11000; do not check first and then create.
+- **A new model must be imported in `models/index.js`**, or `buildIndexes()` will miss it.
+- **Read settings with `Settings.load()`**, never hard-code a limit from `business-rules.md`.
+- **Import integrations from their `index.js`**, never the fake directly (seeding and tests excepted). The fake Zendesk allows duplicate tickets on purpose, as the real one does.
+- **`scripts/sampleData.js` gives each parcel an `expected` delay result**, for checking the phase 6 delay rules.
 
 ## Constraints that are easy to break
 

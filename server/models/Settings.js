@@ -1,0 +1,33 @@
+import mongoose from 'mongoose';
+import { pence } from './fields.js';
+
+const clockTime = { type: String, match: /^([01]\d|2[0-3]):[0-5]\d$/ };
+
+// One document for the whole app. Defaults come from business-rules.md.
+const settingsSchema = new mongoose.Schema(
+  {
+    _id: { type: String, enum: ['global'], default: 'global' },
+    silentParcelHours: { type: Number, min: 1, default: 48 },
+    highValuePence: { ...pence, default: 5000 },
+    incidentMinParcels: { type: Number, min: 2, default: 5 },
+    incidentWindowHours: { type: Number, min: 1, default: 24 },
+    approvalTimeoutMinutes: { type: Number, min: 1, default: 60 },
+    quietHoursStart: { ...clockTime, default: '21:00' },
+    quietHoursEnd: { ...clockTime, default: '08:00' },
+    maxMessagesPerDelivery: { type: Number, min: 1, default: 3 },
+    pilotMode: { type: Boolean, default: true },
+    offSwitch: { type: Boolean, default: false },
+  },
+  { timestamps: true },
+);
+
+// Returns the settings, creating them with the defaults the first time.
+settingsSchema.statics.load = function () {
+  return this.findOneAndUpdate(
+    { _id: 'global' },
+    {},
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
+  );
+};
+
+export default mongoose.model('Settings', settingsSchema);

@@ -1,0 +1,51 @@
+import mongoose from 'mongoose';
+import { CAUSES } from './constants.js';
+
+const { ObjectId } = mongoose.Schema.Types;
+
+const delayCaseSchema = new mongoose.Schema(
+  {
+    shipment: { type: ObjectId, ref: 'Shipment', required: true },
+    order: { type: ObjectId, ref: 'Order', required: true },
+    customer: { type: ObjectId, ref: 'Customer', required: true },
+    incident: { type: ObjectId, ref: 'Incident', index: true },
+
+    status: { type: String, enum: ['open', 'closed'], default: 'open' },
+    stage: {
+      type: String,
+      enum: ['detected', 'investigating', 'awaiting_approval', 'notified', 'with_staff'],
+      default: 'detected',
+    },
+    delayReason: {
+      type: String,
+      enum: ['late_eta', 'silent_parcel', 'promise_passed'],
+      required: true,
+    },
+    cause: { type: String, enum: CAUSES, default: 'unknown' },
+    // The carrier events that support the cause. No evidence means not clear.
+    causeEventIds: [String],
+
+    zendeskTicketId: String,
+    ticketStatus: { type: String, enum: ['new', 'open', 'pending', 'solved'] },
+
+    // Used for the success measure: did we tell them before they contacted us?
+    firstNotifiedAt: Date,
+    customerContactedAt: Date,
+
+    closedAt: Date,
+    closedReason: {
+      type: String,
+      enum: ['delivered', 'delivered_before_contact', 'solved_by_staff'],
+    },
+  },
+  { timestamps: true },
+);
+
+// Only one open case per shipment, however many webhooks arrive at once.
+delayCaseSchema.index(
+  { shipment: 1 },
+  { unique: true, partialFilterExpression: { status: 'open' } },
+);
+delayCaseSchema.index({ status: 1, createdAt: -1 });
+
+export default mongoose.model('DelayCase', delayCaseSchema);
