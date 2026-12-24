@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TRANSLATED_LANGUAGES } from '../models/constants.js';
 
 const wholeNumber = (min, max) => z.number().int().min(min).max(max);
 const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a 24-hour time such as 21:00');
@@ -16,6 +17,7 @@ export const settingsBody = z
     maxMessagesPerDelivery: wholeNumber(1, 20),
     pilotMode: z.boolean(),
     offSwitch: z.boolean(),
+    checkedLanguages: z.array(z.enum(TRANSLATED_LANGUAGES)).transform((codes) => [...new Set(codes)]),
   })
   .partial()
   .refine((changes) => Object.keys(changes).length > 0, 'Send at least one setting to change');

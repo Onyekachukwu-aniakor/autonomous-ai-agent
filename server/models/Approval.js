@@ -11,7 +11,13 @@ const approvalSchema = new mongoose.Schema(
       type: [{ type: String, enum: ['high_value', 'refund', 'unclear_cause', 'pilot'] }],
       validate: { validator: (list) => list.length > 0, message: 'A reason is required' },
     },
+    // The exact text to be sent, with an English version for staff.
     draft: { type: String, required: true },
+    english: String,
+    language: { type: String, default: 'en' },
+    // What the draft was based on. If the parcel changes, the approval is withdrawn.
+    factsKey: { type: String, required: true },
+    etaVersion: { type: Number, required: true },
     // Set only if staff changed the draft. Shows how often drafts are approved unchanged.
     editedText: String,
     status: { type: String, enum: APPROVAL_STATUSES, default: 'pending' },

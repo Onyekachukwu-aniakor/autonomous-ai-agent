@@ -57,6 +57,10 @@ const delayCaseSchema = new mongoose.Schema(
 
     // Used for the success measure: did we tell them before they contacted us?
     firstNotifiedAt: Date,
+    // The ETA version the customer was last told about. Only a newer one is news.
+    notifiedEtaVersion: Number,
+    // Held while a message is being sent, so that one case sends one at a time.
+    sendingUntil: Date,
     customerContactedAt: Date,
 
     closedAt: Date,

@@ -25,10 +25,22 @@ function sendLocally(url, body) {
 
 // QStash ignores a repeated deduplicationId for a limited time only, so every
 // job must also be safe to run twice.
-export async function publishJob(name, body, { deduplicationId, flowControl } = {}) {
+export async function publishJob(name, body, { deduplicationId, flowControl, notBefore } = {}) {
   const url = jobUrl(name);
-  if (new URL(url).hostname === 'localhost') return sendLocally(url, JSON.stringify(body));
-  await client.publishJSON({ url, body, deduplicationId, flowControl, retries: 3 });
+  const later = notBefore > new Date();
+  if (new URL(url).hostname === 'localhost') {
+    if (!later) return sendLocally(url, JSON.stringify(body));
+    return console.log(`Local job ${name} is for ${notBefore.toISOString()}. Run "npm run check-now" after that.`);
+  }
+  await client.publishJSON({
+    url,
+    body,
+    deduplicationId,
+    flowControl,
+    ...(later && { notBefore: Math.ceil(notBefore.getTime() / 1000) }),
+    retries: 3,
+    failureCallback: jobUrl('failed'),
+  });
 }
 
 // Using a fixed ID replaces the schedule instead of adding another.
@@ -39,6 +51,7 @@ export async function scheduleJob(name, cron, server) {
     cron,
     body: '{}',
     retries: 2,
+    failureCallback: jobUrl('failed', server),
   });
   return scheduleId;
 }

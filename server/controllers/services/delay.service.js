@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
+import Approval from '../../models/Approval.js';
 import DelayCase from '../../models/DelayCase.js';
 import Settings from '../../models/Settings.js';
 import Shipment from '../../models/Shipment.js';
 import { carrier } from '../integrations/carrier/index.js';
 import { findCause } from '../policies/causeRules.js';
-import { FINISHED_STATUSES, findDelay } from '../policies/delayRules.js';
+import { FINISHED_STATUSES, findDelay, localDate } from '../policies/delayRules.js';
 import { closeIncidentIfEmpty, joinIncident } from './incident.service.js';
 import { queueInvestigations } from './investigation.service.js';
 
@@ -39,9 +40,21 @@ async function syncShipment(id) {
 }
 
 // Identifies what an investigation is based on. A new key means the old findings
-// and draft are out of date.
-const makeFactsKey = (etaVersion, delayReason, { causeEventIds }) =>
-  createHash('sha256').update(JSON.stringify([etaVersion, delayReason, causeEventIds])).digest('hex').slice(0, 16);
+// and draft are out of date. That includes a draft naming a day that has gone by.
+function makeFactsKey({ etaVersion, etaDate }, delayReason, { causeEventIds }, today) {
+  const facts = [etaVersion, delayReason, causeEventIds, ...(etaDate && etaDate < today ? ['eta_passed'] : [])];
+  return createHash('sha256').update(JSON.stringify(facts)).digest('hex').slice(0, 16);
+}
+
+const NOT_SENT_YET = ['investigated', 'awaiting_approval', 'ready_to_send'];
+
+// Must the agent look again? Once told, a customer hears again only about a new ETA.
+const isOutdated = ({ stage, factsKey, notifiedEtaVersion }, newKey, etaVersion) =>
+  stage === 'notified' ? etaVersion > (notifiedEtaVersion ?? 0) : NOT_SENT_YET.includes(stage) && factsKey !== newKey;
+
+// The message staff were asked about is no longer right.
+const withdrawApprovals = (delayCase) =>
+  Approval.updateMany({ delayCase: delayCase._id, status: 'pending' }, { status: 'withdrawn' });
 
 async function openCase(shipment, values) {
   // If staff solved the last case, do not reopen it for the same delay.
@@ -71,12 +84,23 @@ function closingReason(delayCase, status) {
   return 'back_on_track';
 }
 
+// The parcel is no longer late, but the customer was told it was, so the case
+// stays open for the final message. An update still in progress is now wrong.
+async function dropUnsentUpdate(delayCase) {
+  const { modifiedCount } = await DelayCase.updateOne(
+    { _id: delayCase._id, status: 'open', stage: { $nin: ['notified', 'with_staff'] } },
+    { stage: 'notified' },
+  );
+  if (modifiedCount) await withdrawApprovals(delayCase);
+  return modifiedCount === 1;
+}
+
 async function closeCase(delayCase, closedReason, now) {
   const { modifiedCount } = await DelayCase.updateOne(
     { _id: delayCase._id, status: 'open' },
     { status: 'closed', closedReason, closedAt: now },
   );
-  await closeIncidentIfEmpty(delayCase.incident, now);
+  await Promise.all([withdrawApprovals(delayCase), closeIncidentIfEmpty(delayCase.incident, now)]);
   return modifiedCount === 1;
 }
 
@@ -87,21 +111,23 @@ export async function checkShipment(id, { settings, now = new Date() } = {}) {
   const shipment = await syncShipment(id);
   await shipment.populate({ path: 'order', populate: 'customer' });
 
+  const { timeZone } = shipment.order.customer;
   const delayReason = findDelay(shipment, {
     now,
-    timeZone: shipment.order.customer.timeZone,
+    timeZone,
     silentParcelHours: settings.silentParcelHours,
   });
   let delayCase = await DelayCase.findOne({ shipment: id, status: 'open' });
 
   if (!delayReason) {
     const reason = delayCase && closingReason(delayCase, shipment.status);
-    return reason && (await closeCase(delayCase, reason, now)) ? 'closed' : 'unchanged';
+    if (reason) return (await closeCase(delayCase, reason, now)) ? 'closed' : 'unchanged';
+    return delayCase && (await dropUnsentUpdate(delayCase)) ? 'updated' : 'unchanged';
   }
 
   const { etaVersion } = shipment;
   const cause = findCause(shipment.events);
-  const factsKey = makeFactsKey(etaVersion, delayReason, cause);
+  const factsKey = makeFactsKey(shipment, delayReason, cause, localDate(now, timeZone));
   let result = 'unchanged';
 
   if (!delayCase) {
@@ -109,13 +135,14 @@ export async function checkShipment(id, { settings, now = new Date() } = {}) {
     if (!delayCase) return 'unchanged';
     result = 'opened';
   } else {
-    // Something changed since the agent looked, so it must look again.
-    if (delayCase.stage === 'investigated' && delayCase.factsKey !== factsKey) delayCase.stage = 'detected';
+    const outdated = isOutdated(delayCase, factsKey, etaVersion);
+    if (outdated) delayCase.stage = 'detected';
     // Once investigated, the cause belongs to the agent or to staff.
     const canReviseCause = delayCase.stage === 'detected' && !delayCase.incident;
     delayCase.set({ delayReason, etaVersion, factsKey, ...(canReviseCause && cause) });
     if (delayCase.isModified()) {
       await delayCase.save();
+      if (outdated) await withdrawApprovals(delayCase);
       result = 'updated';
     }
   }

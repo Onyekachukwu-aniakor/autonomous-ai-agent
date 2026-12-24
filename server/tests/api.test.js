@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSessionToken } from '../controllers/services/auth.service.js';
 import AgentRun from '../models/AgentRun.js';
 import Approval from '../models/Approval.js';
@@ -12,6 +12,8 @@ import User from '../models/User.js';
 import { seedDatabase } from '../scripts/seedDatabase.js';
 import app from '../server.js';
 import { useDatabase } from './helpers/useDatabase.js';
+
+vi.mock('../controllers/integrations/qstash/index.js', () => ({ publishJob: vi.fn() }));
 
 useDatabase();
 
@@ -42,6 +44,8 @@ beforeEach(async () => {
       cause: i === 0 ? 'customs_hold' : 'weather',
       incident: i === 0 ? undefined : incident._id,
       status: i === 2 ? 'closed' : 'open',
+      stage: i === 0 ? 'awaiting_approval' : 'detected',
+      factsKey: 'facts',
     })),
   );
   const run = await AgentRun.create({ delayCase: cases[0]._id, threadId: 't1' });
@@ -49,7 +53,9 @@ beforeEach(async () => {
     delayCase: cases[0]._id,
     agentRun: run._id,
     reasons: ['pilot'],
-    draft: 'Hi Amelia, your order is late.',
+    draft: `Hi Amelia, your order ${shipments[0].order.orderNumber} is late.`,
+    factsKey: 'facts',
+    etaVersion: 0,
   });
 });
 
@@ -59,6 +65,8 @@ describe('access', () => {
     ['get', `/cases/${MISSING}`],
     ['get', '/approvals'],
     ['post', `/approvals/${MISSING}/decision`],
+    ['get', '/alerts'],
+    ['post', `/alerts/${MISSING}/resolve`],
     ['get', '/incidents'],
     ['get', `/incidents/${MISSING}`],
     ['get', '/settings'],
@@ -148,19 +156,35 @@ describe('approvals', () => {
     expect(decided.decidedBy).toEqual({ _id: agent.user.id, name: 'agent' });
   });
 
-  it('hands the case to staff after a rejection, but not after an approval', async () => {
+  it('hands the case to staff after a rejection', async () => {
     await decide({ decision: 'rejected' });
     expect((await DelayCase.findById(cases[0]._id)).stage).toBe('with_staff');
+  });
 
-    const other = await Approval.create({ ...approval.toObject(), _id: undefined, delayCase: cases[1]._id });
-    await agent.post(`/approvals/${other._id}/decision`, { decision: 'approved' });
-    expect((await DelayCase.findById(cases[1]._id)).stage).toBe('detected');
+  it('puts an approved message in the outbox', async () => {
+    await decide({ decision: 'approved' });
+    expect((await DelayCase.findById(cases[0]._id)).stage).toBe('ready_to_send');
+    expect(await Outbox.findOne({ action: 'public_reply' })).toMatchObject({ status: 'pending', payload: { text: approval.draft } });
+  });
+
+  it('refuses a decision about a case that has moved on', async () => {
+    await DelayCase.updateOne({ _id: cases[0]._id }, { factsKey: 'newer' });
+    expect((await decide({ decision: 'approved' })).status).toBe(409);
+    expect((await Approval.findById(approval._id)).status).toBe('withdrawn');
   });
 
   it('keeps edited text and the original draft', async () => {
-    const res = await decide({ decision: 'approved', editedText: 'Better words' });
+    const editedText = `${approval.draft} Sorry!`;
+    const res = await decide({ decision: 'approved', editedText });
 
-    expect(res.body.approval).toMatchObject({ draft: approval.draft, editedText: 'Better words' });
+    expect(res.body.approval).toMatchObject({ draft: approval.draft, editedText });
+    expect((await decide({ decision: 'approved' })).status).toBe(409);
+  });
+
+  it('explains why an edited message cannot be sent', async () => {
+    const res = await decide({ decision: 'approved', editedText: 'We will refund you' });
+    expect(res.status).toBe(400);
+    expect(res.body.details).toHaveLength(2); // no order number, and a refund
   });
 
   it('accepts only one of several simultaneous decisions', async () => {
@@ -178,6 +202,19 @@ describe('approvals', () => {
       expect((await decide(body)).status).toBe(400);
     }
     expect((await Approval.findById(approval._id)).status).toBe('pending');
+  });
+});
+
+describe('alerts', () => {
+  it('lists open alerts, and lets staff resolve one', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { items } = (await agent.get('/alerts')).body; // the sample data has never been checked
+    expect(items).toMatchObject([{ type: 'schedule_stopped', status: 'open' }]);
+
+    const resolve = () => agent.post(`/alerts/${items[0]._id}/resolve`);
+    expect((await resolve()).body.alert).toMatchObject({ status: 'resolved', resolvedBy: agent.user.id });
+    expect((await resolve()).status).toBe(409);
+    expect((await agent.post(`/alerts/${MISSING}/resolve`)).status).toBe(404);
   });
 });
 

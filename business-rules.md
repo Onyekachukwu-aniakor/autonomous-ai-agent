@@ -47,6 +47,8 @@ A cause is only clear when a carrier event supports it. Otherwise it is `Unknown
 
 - If staff do not respond within 1 hour **(setting)**, the holding message is sent. The approval stays open.
 - The holding message is off during the pilot.
+- If the parcel changes while a message waits for approval, that approval is withdrawn and the agent prepares a new message.
+- Staff may edit a message, but it must keep the order number, give the carrier's date if there is one and no other, and mention no refund.
 - If staff reject a message, they take over the case and the agent sends nothing more on it.
 - The agent never promises or issues a refund.
 - All amounts are in British pounds (GBP).
@@ -56,7 +58,7 @@ A cause is only clear when a carrier event supports it. Otherwise it is `Unknown
 
 - **Channel:** email, sent through Zendesk.
 - **Quiet hours:** 9pm to 8am **(setting)**, in the customer's time zone. Messages wait until 8am and are checked again before sending.
-- **Limit:** 3 messages per delivery **(setting)**. The final "delivered" message does not count.
+- **Limit:** 3 messages per delivery **(setting)**. The final "delivered" message does not count. At the limit, a further delay is not announced.
 - **Preferences:** if a customer has opted out of updates, the ticket is still created for staff but no message is sent.
 - **Language:** the customer's saved language, or English if there is none or no checked translation.
 - **Off switch:** when on, no customer messages are sent. Investigation and private notes continue.
@@ -91,7 +93,7 @@ Used when Claude is unavailable or its draft fails the fact check.
 
 ### Other languages
 
-Supported besides English: French (`fr`), Igbo (`ig`), Hausa (`ha`) and Yoruba (`yo`). The wording below is a draft. A fluent speaker must check each language before it is used with real customers. Until then, and for any other language, customers get English.
+Supported besides English: French (`fr`), Igbo (`ig`), Hausa (`ha`) and Yoruba (`yo`). The wording below is a draft. A fluent speaker must check each language before it is used with real customers. Until then, and for any other language, customers get English. An admin records a checked language in the `checkedLanguages` setting.
 
 Staff see an English version beside every message in another language, so they can approve what they understand. Ticket notes are always in English.
 

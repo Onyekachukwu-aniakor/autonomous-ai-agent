@@ -1,6 +1,6 @@
 # Project Scope: Autonomous Delivery Delay Agent
 
-**Status:** phases 1 to 7 are done. Next: phase 8.
+**Status:** phases 1 to 8 are done. Next: phase 9.
 
 ## Goal
 
@@ -69,7 +69,7 @@ Detect when a customer's delivery is delayed, investigate the cause, open a supp
 |   -> create Zendesk ticket (private note)                                |
 |   -> draft update (Claude unavailable -> backup template)                |
 |   -> approval rules (code)                                               |
-|        | routine      | refund / high value / unclear -> PAUSE           |
+|        | routine      | refund / high value / unclear -> WAIT            |
 |        |              |- staff approve -----------------+                |
 |        |              '- no answer in 1 hour -> holding message -+       |
 |        v                                                v        v       |
@@ -106,7 +106,8 @@ Autonomous AI Agent/
 |  |- config/                db, env, claude
 |  |- models/                Model: User, Customer, Order, Shipment,
 |  |                         DelayCase, Incident, AgentRun, Approval,
-|  |                         WebhookEvent, Outbox, Settings, LoginAttempt
+|  |                         WebhookEvent, Outbox, Settings, LoginAttempt,
+|  |                         Alert, JobRun
 |  |- routes/                URLs only
 |  |- middleware/            auth, role, validate, database, error,
 |  |                         signature, verifyCarrier, verifyQstash,
@@ -116,9 +117,10 @@ Autonomous AI Agent/
 |  |  |- handlers/           auth, case, approval, incident, settings,
 |  |  |                      metrics, webhook, job
 |  |  |- services/           auth, delay, case, incident, investigation,
-|  |  |                      ticket, outbox, followUp, metrics
-|  |  |- policies/           delayRules, causeRules, factCheck, approval,
-|  |  |                      contactRules, offSwitch
+|  |  |                      approval, ticket, outbox, alert, followUp,
+|  |  |                      metrics
+|  |  |- policies/           delayRules, causeRules, factCheck,
+|  |  |                      approvalRules, contactRules, sendGate
 |  |  |- integrations/       carrier, zendesk, qstash (plus fake versions)
 |  |  '- agent/              graph, state, prompts, templates, nodes/, tools/
 |  |- tests/
@@ -173,6 +175,7 @@ A message held during quiet hours goes through these checks again before it is s
 | Maximum messages per delivery | 3 |
 | High-value order amount | £50 or more (currency: GBP), rising to £150 after the pilot if staff approve at least 95% of 100 or more messages unchanged |
 | Parcels that make a shared incident | 5 or more |
+| Languages checked by a fluent speaker | None, so everyone gets English |
 
 ## Idempotency
 
@@ -212,12 +215,13 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 | `GET /api/approvals` | List, waiting ones by default | Staff |
 | `POST /api/approvals/:id/decision` | Approve, optionally with edited text, or reject | Staff |
 | `GET /api/incidents`, `GET /api/incidents/:id` | List and view with affected cases | Staff |
+| `GET /api/alerts`, `POST /api/alerts/:id/resolve` | List problems, open ones by default, and mark one as dealt with | Staff |
 | `GET /api/settings` | View settings | Staff |
 | `PATCH /api/settings` | Change settings | Admin |
 | `POST /api/orders` | Add a customer, order and parcel; safe to repeat | Admin |
 | `GET /api/users`, `POST /api/users`, `PATCH /api/users/:id` | List and add staff, change role, reset password, switch off | Admin |
 
-Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in phase 10.
+Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in phase 10. `GET /api/health/monitor` is public and gives only the types of open problem.
 
 ## Phases
 
@@ -250,4 +254,4 @@ Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in 
 1. Choose the real carrier service before the pilot, such as AfterShip or EasyPost
 2. Choose where real orders come from before the pilot, such as Shopify or WooCommerce. Until then, admins add them through `POST /api/orders`
 3. Confirm the customer data limits in section 7 of the business rules
-4. Have fluent speakers check the French, Igbo, Hausa and Yoruba messages
+4. Have fluent speakers check the French, Igbo, Hausa and Yoruba messages, then add each language to the `checkedLanguages` setting

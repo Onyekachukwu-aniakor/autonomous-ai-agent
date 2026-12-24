@@ -29,11 +29,12 @@ const outboxSchema = new mongoose.Schema(
     payload: { type: mongoose.Schema.Types.Mixed, required: true },
     status: {
       type: String,
-      enum: ['pending', 'sending', 'sent', 'failed', 'cancelled'],
+      enum: ['pending', 'sent', 'cancelled'],
       default: 'pending',
     },
     attempts: { type: Number, default: 0 },
-    lastError: String,
+    // Why it is waiting, was cancelled or last failed.
+    reason: String,
     sendAfter: { type: Date, default: Date.now },
     sentAt: Date,
   },

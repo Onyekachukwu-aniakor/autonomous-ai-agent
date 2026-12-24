@@ -41,9 +41,10 @@ export async function writeDraft(state, { configurable }) {
 }
 
 export async function draftFromTemplate({ facts, draftProblems }) {
-  const text = backupTemplate(Boolean(facts.newEta));
+  const { language } = facts;
+  const template = (inLanguage) => backupTemplate(inLanguage, Boolean(facts.newEta));
   return {
-    draft: { text, english: text, language: 'en', source: 'template' },
+    draft: { text: template(language), english: template('en'), language, source: 'template' },
     ...(draftProblems?.length && { problem: `Draft failed the fact check: ${draftProblems.join('; ')}` }),
     steps: [step('backup_template')],
   };

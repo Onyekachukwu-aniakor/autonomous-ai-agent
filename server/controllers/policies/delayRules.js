@@ -6,6 +6,10 @@ export const FINISHED_STATUSES = ['delivered', 'cancelled', 'returned'];
 export const localDate = (now, timeZone) =>
   new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 
+// The date worth telling a customer: later than promised and not already gone by.
+export const newEtaOf = ({ etaDate, promisedDate }, today) =>
+  etaDate && etaDate > promisedDate && etaDate >= today ? etaDate : null;
+
 // The rules in section 1 of business-rules.md. Returns why the parcel is late,
 // or null if it is not. Dates are YYYY-MM-DD text, so they compare as strings.
 export function findDelay(shipment, { now, timeZone, silentParcelHours }) {

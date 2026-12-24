@@ -22,6 +22,19 @@ export const MESSAGE_TYPES = ['delay_update', 'holding', 'back_on_track', 'deliv
 
 export const CASE_STATUSES = ['open', 'closed']; // also used for incidents
 
-export const CASE_STAGES = ['detected', 'investigating', 'investigated', 'awaiting_approval', 'notified', 'with_staff'];
+export const CASE_STAGES = [
+  'detected',
+  'investigating',
+  'investigated', // stays here if there is nothing to send, such as for an opted-out customer
+  'awaiting_approval',
+  'ready_to_send', // approved or routine; the message is in the outbox
+  'notified',
+  'with_staff',
+];
 
-export const APPROVAL_STATUSES = ['pending', 'approved', 'rejected'];
+export const APPROVAL_STATUSES = ['pending', 'approved', 'rejected', 'withdrawn'];
+
+// Besides English. Used only after a fluent speaker has checked the wording.
+export const TRANSLATED_LANGUAGES = ['fr', 'ig', 'ha', 'yo'];
+
+export const ALERT_TYPES = ['schedule_stopped', 'job_failed', 'zendesk_down', 'claude_unavailable'];

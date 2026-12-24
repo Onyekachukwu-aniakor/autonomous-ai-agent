@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection) and 7 (AI agent) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents, settings, orders and users. Approval decisions are recorded, and a rejection hands the case to staff; phase 8 makes them resume the agent. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. The Zendesk webhook checks signatures, then answers 501 until phase 9. The `investigate-case` job then finds the cause and saves a draft message on the case, which waits at stage `investigated` for phase 8. Nothing is sent to customers yet. The client has one status page and no login page yet (phase 10). Empty folders hold a `.gitkeep` until their phase; the approval policy, send gate and outbox described below are planned, not built.
+Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent) and 8 (safe sending) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents, settings, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. The Zendesk webhook checks signatures, then answers 501 until phase 9. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Zendesk is still the fake one, even on the live site, so no real customer is contacted until phase 9. The client has one status page and no login page yet (phase 10). Empty folders hold a `.gitkeep` until their phase.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -75,9 +75,27 @@ Graph (`controllers/agent/graph.js`): `load_case` → `investigate` ↔ `use_too
 - **Tools take no input**, so Claude can only read the case being investigated.
 - **`confirmCause()` has the last word on the cause:** no supporting carrier event, or carrier wording that disagrees, means `unknown`.
 - **A shared incident is investigated once,** through its oldest waiting case. The others are queued when that finishes and reuse `incident.summary`.
-- **Any Claude failure is a `ClaudeUnavailable` error**, which leads to the backup template. The reason is saved in `AgentRun.error` even though the run completes, so check there if templates appear unexpectedly.
+- **The graph ends when the draft is saved; approval does not pause it.** Waiting for staff is a stage on the case, so nothing has to be resumed.
+- **Any Claude failure is a `ClaudeUnavailable` error**, which leads to the backup template. The reason is saved in `AgentRun.error` even though the run completes, so check there if templates appear unexpectedly. If Claude never answered, staff also get a `claude_unavailable` alert.
 - **Limits per run:** 5 investigation calls, 2 drafts, $0.50, 200 seconds. After 3 failed attempts Claude is skipped.
 - Tests replace `claude.invoke`; they never call the real API.
+
+## Sending
+
+Stages: `investigated` → (`awaiting_approval`) → `ready_to_send` → `notified`. `with_staff` means the agent sends nothing more.
+
+- **`decideNextStep()` in `approval.service.js` routes a finished investigation**, and `sendMessage()` in `outbox.service.js` is the only code that posts a public reply. Both are safe to repeat.
+- **`sendMessage()` asks the carrier again, then runs `checkMessage()` in `sendGate.js`**, a plain function that answers `send`, `wait`, `hold` or `cancel`. Put new sending rules there.
+- **One send at a time per case**, through the `sendingUntil` lock. Before posting, it looks for the same text on the ticket, in case an earlier try was cut off after posting. The real Zendesk version must return comments whose text can still be matched.
+- **The holding message is saved in the outbox when an approval opens**, dated for the time limit. The gate cancels it if staff answer first. It is never created in pilot mode.
+- **A parcel that changes withdraws its pending approval** and goes back to the agent. After `notified`, only a new ETA version does this.
+- **The 30-minute check also finishes whatever a crash or lost job left behind** (`continueCases()`, `sendDueMessages()`), so a delayed job is for punctuality only.
+- **Customers get English unless their language is in the `checkedLanguages` setting.** `templateText.js` is copied from `business-rules.md`, and a test compares them.
+- **Edited messages are checked by `checkFinalText()`** when staff approve them and again in the gate.
+
+## Alerts
+
+`raiseAlert()` keeps one open alert per key and counts repeats; most clear themselves when the problem goes away. QStash reports jobs that failed every try to `/api/jobs/failed`. `/api/health/monitor` is public and names problem types only. `.github/workflows/monitor.yml` calls it every 2 hours, and GitHub emails the owner when it fails; that is the only thing that notices a stopped schedule. Changes to the schedule itself need `npm run schedule` again.
 
 ## Data conventions
 

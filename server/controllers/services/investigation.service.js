@@ -5,6 +5,7 @@ import AgentRun from '../../models/AgentRun.js';
 import DelayCase from '../../models/DelayCase.js';
 import { buildGraph } from '../agent/graph.js';
 import { publishJob } from '../integrations/qstash/index.js';
+import { clearAlert, raiseAlert } from './alert.service.js';
 
 // Vercel stops a function after 300 seconds. Claude's share ends well before.
 const CLAUDE_TIME_MS = 200_000;
@@ -131,6 +132,9 @@ export async function investigateCase(caseId) {
     error: state.problem ?? null,
   });
   if (state.problem) console.error(`Case ${caseId} did not fully use Claude: ${state.problem}`);
+  // No answer at all points to an outage, a bad key or no credit left.
+  if (inputTokens > 0) await clearAlert('claude_unavailable');
+  else if (state.problem) await raiseAlert('claude_unavailable', `Backup messages are being used: ${state.problem}`);
 
   if (state.outcome === 'out_of_date') await queueInvestigations({ _id: caseId });
   if (delayCase.incident) await queueInvestigations({ incident: delayCase.incident });

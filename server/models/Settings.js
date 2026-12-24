@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { TRANSLATED_LANGUAGES } from './constants.js';
 import { pence } from './fields.js';
 
 const clockTime = { type: String, match: /^([01]\d|2[0-3]):[0-5]\d$/ };
@@ -17,6 +18,8 @@ const settingsSchema = new mongoose.Schema(
     maxMessagesPerDelivery: { type: Number, min: 1, default: 3 },
     pilotMode: { type: Boolean, default: true },
     offSwitch: { type: Boolean, default: false },
+    // Languages a fluent speaker has checked. Customers get English for the others.
+    checkedLanguages: { type: [{ type: String, enum: TRANSLATED_LANGUAGES }], default: [] },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },

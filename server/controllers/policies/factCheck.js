@@ -1,9 +1,15 @@
+import { formatDate } from '../agent/templates.js';
 import { CAUSE_WORDS, CLEAR_CAUSES } from './causeRules.js';
 
 const MAX_WORDS = 150; // the aim is 120; a little over is not worth rejecting
 
+const REFUND =
+  /refund|compensat|reimburs|money back|voucher|discount|gift card|rembours|dédommag|indemnis|bon d['’]achat|réduction/iu;
+
+export const mentionsRefund = (text) => REFUND.test(text);
+
 const FORBIDDEN = [
-  ['a refund, discount or compensation', /refund|compensat|reimburs|money back|voucher|discount|gift card|rembours|dédommag|indemnis|bon d['’]achat|réduction/iu],
+  ['a refund, discount or compensation', REFUND],
   ['a guarantee or promise', /guarantee|\bwe promise\b|garanti|promettons/iu],
   ['a link or email address', /https?:|www\.|@/iu],
 ];
@@ -15,17 +21,16 @@ const ENGLISH_TIMES =
 const words = (text) => text.split(/\s+/).filter(Boolean);
 const placeholders = (text) => (text.match(/\{[^}]*\}?/g) ?? []).sort().join(' ');
 
-function dateNames(language) {
-  const name = (part, date) => new Intl.DateTimeFormat(language, { ...part, timeZone: 'UTC' }).format(date).toLowerCase();
-  return [
-    ...Array.from({ length: 12 }, (_, i) => name({ month: 'long' }, new Date(Date.UTC(2027, i, 1)))),
-    ...Array.from({ length: 7 }, (_, i) => name({ weekday: 'long' }, new Date(Date.UTC(2027, 0, i + 4)))),
-  ];
-}
+const nameIn = (language, part, date) =>
+  new Intl.DateTimeFormat(language, { ...part, timeZone: 'UTC' }).format(date).toLowerCase();
+const monthNames = (language) =>
+  Array.from({ length: 12 }, (_, i) => nameIn(language, { month: 'long' }, new Date(Date.UTC(2027, i, 1))));
+const dayNames = (language) =>
+  Array.from({ length: 7 }, (_, i) => nameIn(language, { weekday: 'long' }, new Date(Date.UTC(2027, 0, i + 4))));
 
 function mentionsDateName(text, language) {
   const padded = ` ${text.toLowerCase().replace(/[^\p{L}\p{M}]+/gu, ' ')} `;
-  return dateNames(language).some((name) => padded.includes(` ${name} `));
+  return [...monthNames(language), ...dayNames(language)].some((name) => padded.includes(` ${name} `));
 }
 
 // Checks a draft before its placeholders are filled in. Returns what is wrong
@@ -52,5 +57,43 @@ export function checkDraft({ text, english, language, hasNewEta, cause }) {
     const found = english.match(pattern);
     if (found) problems.push(`The message suggests a cause that is not confirmed: "${found[0]}"`);
   }
+  return problems;
+}
+
+const dayAndMonth = (date, language) =>
+  new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+
+// Checks a finished message, including one that staff edited: the right order, no
+// promises, and no delivery date except the carrier's. Staff may write in English
+// whatever the customer's language, so dates are accepted in either.
+export function checkFinalText({ text, language, orderNumber, firstName, eta }) {
+  const problems = [];
+  const languages = [...new Set([language, 'en'])];
+
+  if (!text.includes(orderNumber)) problems.push(`The message must include the order number ${orderNumber}`);
+  if (/\{\w*\}/.test(text)) problems.push('The message has an unfilled placeholder');
+  for (const [what, pattern] of FORBIDDEN) if (pattern.test(text)) problems.push(`The message mentions ${what}`);
+
+  // Remove what is allowed. Any date left over is not the carrier's.
+  let rest = text.replaceAll(orderNumber, ' ').replace(firstName, ' ').toLowerCase(); // Talata and Laraba are names and days
+  if (eta) {
+    if (!languages.some((l) => rest.includes(dayAndMonth(eta, l).toLowerCase()))) {
+      problems.push(`The message must give the carrier's date as "${formatDate(eta, language)}"`);
+    }
+    for (const l of languages) {
+      for (const form of [formatDate(eta, l), dayAndMonth(eta, l)]) rest = rest.replaceAll(form.toLowerCase(), ' ');
+    }
+  }
+  const months = languages.flatMap(monthNames).join('|');
+  const days = languages.flatMap(dayNames).join('|');
+  const otherDate = rest.match(
+    new RegExp(
+      `\\d{1,2}\\S{0,2}\\s+(of\\s+)?(${months})|(${months})\\s+\\d{1,2}|\\d{1,4}[/.-]\\d{1,2}[/.-]\\d{1,4}|(?<!\\p{L})(${days})(?!\\p{L})`,
+      'u',
+    ),
+  );
+  if (otherDate) problems.push(`The message gives a date that is not the carrier's: "${otherDate[0].trim()}"`);
   return problems;
 }

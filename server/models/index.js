@@ -1,9 +1,11 @@
 import mongoose from 'mongoose';
 import './AgentRun.js';
+import './Alert.js';
 import './Approval.js';
 import './Customer.js';
 import './DelayCase.js';
 import './Incident.js';
+import './JobRun.js';
 import './LoginAttempt.js';
 import './Order.js';
 import './Outbox.js';

@@ -12,7 +12,7 @@ describe('draft fact check', () => {
   it('accepts a good draft and both backup templates', () => {
     expect(check(GOOD)).toEqual([]);
     for (const hasNewEta of [true, false]) {
-      expect(check(backupTemplate(hasNewEta), { hasNewEta, cause: 'unknown' })).toEqual([]);
+      expect(check(backupTemplate('en', hasNewEta), { hasNewEta, cause: 'unknown' })).toEqual([]);
     }
   });
 

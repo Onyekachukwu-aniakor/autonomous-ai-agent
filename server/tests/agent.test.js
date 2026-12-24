@@ -293,7 +293,7 @@ describe('the job route', () => {
 
     expect((await run({ caseId: id }, 'some-other-key')).status).toBe(401);
     expect((await run({ caseId: 'x' })).status).toBe(400);
-    expect((await run({ caseId: id })).body).toEqual({ result: 'investigated' });
+    expect((await run({ caseId: id })).body).toEqual({ result: 'investigated', nextStep: 'awaiting_approval' });
   });
 
   it('does not fail the caller when queueing fails', async () => {

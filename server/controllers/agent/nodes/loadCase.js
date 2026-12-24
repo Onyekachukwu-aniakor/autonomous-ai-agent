@@ -1,6 +1,6 @@
 import DelayCase from '../../../models/DelayCase.js';
 import { findCause } from '../../policies/causeRules.js';
-import { localDate } from '../../policies/delayRules.js';
+import { localDate, newEtaOf } from '../../policies/delayRules.js';
 import { step } from '../state.js';
 import { supportedLanguage } from '../templates.js';
 
@@ -24,8 +24,7 @@ export async function loadCase({ caseId }) {
     today,
     promisedDate,
     etaDate,
-    // Only a later date that has not already gone by is worth telling a customer.
-    newEta: etaDate && etaDate > promisedDate && etaDate >= today ? etaDate : null,
+    newEta: newEtaOf(shipment, today),
     language: supportedLanguage(customer.language),
     acceptsUpdates: customer.acceptsUpdates,
     // Short ids, because the carrier's own can contain the tracking number.

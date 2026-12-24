@@ -54,7 +54,7 @@ describe('duplicate protection', () => {
   });
 
   it('allows one pending approval per case', async () => {
-    const approval = { delayCase: id(), agentRun: id(), reasons: ['pilot'], draft: 'Hello' };
+    const approval = { delayCase: id(), agentRun: id(), reasons: ['pilot'], draft: 'Hello', factsKey: 'k', etaVersion: 1 };
     await Approval.create({ ...approval, status: 'rejected' });
     await Approval.create(approval);
 

@@ -2,7 +2,7 @@
 
 An AI agent that notices when a delivery is late, investigates why, opens a support ticket and updates the customer before they need to complain.
 
-**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data), 4 (security), 5 (core API), 6 (detection) and 7 (AI agent) of 13 are done. The agent finds the cause and drafts a message, but nothing is sent to customers yet.
+**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data), 4 (security), 5 (core API), 6 (detection), 7 (AI agent) and 8 (safe sending) of 13 are done. Messages go through approval and a final check, then to a fake Zendesk until phase 9, so no real customer is contacted yet.
 
 **Built with:** React, Vite, Tailwind CSS, Express, MongoDB, LangGraph and Claude.
 
