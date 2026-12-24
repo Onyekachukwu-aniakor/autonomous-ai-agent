@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk) and 4 (security) are done. Phase 5 (core API) is built but not deployed yet. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents and settings. Approval decisions are recorded only; phase 8 makes them resume the agent. The webhook and job routes check signatures, then answer 501 until phases 6 and 9. The client has one status page and no login page yet (phase 10). Empty folders hold a `.gitkeep` until their phase; the policies, agent and most services described below are planned, not built.
+Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security) and 5 (core API, first deployment) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents and settings. Approval decisions are recorded only; phase 8 makes them resume the agent. The webhook and job routes check signatures, then answer 501 until phases 6 and 9. The client has one status page and no login page yet (phase 10). Empty folders hold a `.gitkeep` until their phase; the policies, agent and most services described below are planned, not built.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -28,6 +28,15 @@ Read both before starting a phase.
 - One test by name: `npx vitest run -t "returns 503"`
 
 The server will not start unless every setting in `config/env.js` is valid; `.env.example` lists them. Tests override them in `vitest.config.js` so they never reach the real database or use real secrets; add new settings there too. Tests that need MongoDB call `useDatabase()` from `tests/helpers/`, which uses a temporary in-memory server. Its version is pinned in `package.json` to a copy cached outside OneDrive. Port 5000 is taken by Windows on this machine, which is why the server uses 5050. The Vite proxy must match.
+
+## Deployment
+
+Two Vercel projects build from this repo, and **every push to `main` deploys both to production**:
+
+- `delivery-delay-agent-server` (root `server/`): https://delivery-delay-agent-server.vercel.app
+- `delivery-delay-agent-client` (root `client/`): https://delivery-delay-agent-client.vercel.app
+
+Add any new required setting from `config/env.js` to the server project before pushing, or the live server will not start. Vercel has its own secrets, different from `server/.env`, but both use the same Atlas database. Settings exist for Production only, so preview deployments of the server fail. In Git Bash, set `MSYS_NO_PATHCONV=1` before `vercel api /...`.
 
 ## What this is
 

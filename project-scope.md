@@ -1,6 +1,6 @@
 # Project Scope: Autonomous Delivery Delay Agent
 
-**Status:** phases 1 to 4 are done. Phase 5: the API is built, the first test deployment is next.
+**Status:** phases 1 to 5 are done. Next: phase 6.
 
 ## Goal
 

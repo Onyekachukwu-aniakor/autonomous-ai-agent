@@ -2,9 +2,11 @@
 
 An AI agent that notices when a delivery is late, investigates why, opens a support ticket and updates the customer before they need to complain.
 
-**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data) and 4 (security) of 13 are done. The agent itself is not built yet.
+**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data), 4 (security) and 5 (core API) of 13 are done. The agent itself is not built yet.
 
 **Built with:** React, Vite, Tailwind CSS, Express, MongoDB, LangGraph and Claude (LangGraph and Claude arrive in phase 7).
+
+**Live test version:** https://delivery-delay-agent-client.vercel.app
 
 ## Run it locally
 
