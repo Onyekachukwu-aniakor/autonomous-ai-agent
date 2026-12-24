@@ -31,6 +31,14 @@ async function countAttempt(email) {
   return attempt._id;
 }
 
+export const createSessionToken = (user) =>
+  jwt.sign({}, env.JWT_SECRET, {
+    ...JWT_OPTIONS,
+    subject: user.id,
+    algorithm: 'HS256',
+    expiresIn: SESSION_MS / 1000,
+  });
+
 export async function login({ email, password }) {
   const attemptId = await countAttempt(email);
 
@@ -39,14 +47,7 @@ export async function login({ email, password }) {
   if (!user || !matches) throw new AppError(401, 'Email or password is incorrect');
 
   await LoginAttempt.deleteOne({ _id: attemptId });
-
-  const token = jwt.sign({}, env.JWT_SECRET, {
-    ...JWT_OPTIONS,
-    subject: user.id,
-    algorithm: 'HS256',
-    expiresIn: SESSION_MS / 1000,
-  });
-  return { token, user };
+  return { token: createSessionToken(user), user };
 }
 
 // Loads the user each time, so removing someone or changing their role takes

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { APPROVAL_STATUSES } from './constants.js';
 
 const { ObjectId } = mongoose.Schema.Types;
 
@@ -13,7 +14,7 @@ const approvalSchema = new mongoose.Schema(
     draft: { type: String, required: true },
     // Set only if staff changed the draft. Shows how often drafts are approved unchanged.
     editedText: String,
-    status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+    status: { type: String, enum: APPROVAL_STATUSES, default: 'pending' },
     decidedBy: { type: ObjectId, ref: 'User' },
     decidedAt: Date,
     holdingMessageDueAt: Date,

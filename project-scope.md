@@ -1,6 +1,6 @@
 # Project Scope: Autonomous Delivery Delay Agent
 
-**Status:** phases 1 to 4 are done. Next: phase 5.
+**Status:** phases 1 to 4 are done. Phase 5: the API is built, the first test deployment is next.
 
 ## Goal
 
@@ -196,6 +196,20 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 - Webhook, carrier and customer text is untrusted input to the agent. Permissions are enforced in code, not in the prompt.
 - The agent's investigation tools are read-only.
 - Agent runs have limits on steps and spend.
+
+## API
+
+| Route | Does | Who |
+|---|---|---|
+| `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Log in, log out, current user | Anyone; `me` needs a login |
+| `GET /api/cases`, `GET /api/cases/:id` | List (filter by status, stage, cause) and view with history | Staff |
+| `GET /api/approvals` | List, waiting ones by default | Staff |
+| `POST /api/approvals/:id/decision` | Approve, optionally with edited text, or reject | Staff |
+| `GET /api/incidents`, `GET /api/incidents/:id` | List and view with affected cases | Staff |
+| `GET /api/settings` | View settings | Staff |
+| `PATCH /api/settings` | Change settings | Admin |
+
+Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in phase 10.
 
 ## Phases
 

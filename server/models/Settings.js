@@ -17,6 +17,7 @@ const settingsSchema = new mongoose.Schema(
     maxMessagesPerDelivery: { type: Number, min: 1, default: 3 },
     pilotMode: { type: Boolean, default: true },
     offSwitch: { type: Boolean, default: false },
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },
 );

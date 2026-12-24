@@ -8,7 +8,7 @@ An AI agent that notices when a delivery is late, investigates why, opens a supp
 
 ## Run it locally
 
-You need Node.js 22.13 or newer and a MongoDB Atlas connection string.
+You need Node.js 22 (22.13 or newer) and a MongoDB Atlas connection string.
 
 1. Copy `server/.env.example` to `server/.env` and fill in `MONGODB_URI` and the five secrets. The file shows how to make them.
 2. Start the server:

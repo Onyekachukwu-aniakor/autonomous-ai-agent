@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { CAUSES } from './constants.js';
+import { CASE_STATUSES, CAUSES } from './constants.js';
 
 const incidentSchema = new mongoose.Schema(
   {
@@ -7,7 +7,7 @@ const incidentSchema = new mongoose.Schema(
     location: { type: String, required: true },
     cause: { type: String, enum: CAUSES, required: true },
     summary: String,
-    status: { type: String, enum: ['open', 'closed'], default: 'open' },
+    status: { type: String, enum: CASE_STATUSES, default: 'open' },
     closedAt: Date,
   },
   { timestamps: true },

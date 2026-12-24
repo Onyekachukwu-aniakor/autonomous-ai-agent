@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { CAUSES } from './constants.js';
+import { CASE_STAGES, CASE_STATUSES, CAUSES } from './constants.js';
 
 const { ObjectId } = mongoose.Schema.Types;
 
@@ -10,10 +10,10 @@ const delayCaseSchema = new mongoose.Schema(
     customer: { type: ObjectId, ref: 'Customer', required: true },
     incident: { type: ObjectId, ref: 'Incident', index: true },
 
-    status: { type: String, enum: ['open', 'closed'], default: 'open' },
+    status: { type: String, enum: CASE_STATUSES, default: 'open' },
     stage: {
       type: String,
-      enum: ['detected', 'investigating', 'awaiting_approval', 'notified', 'with_staff'],
+      enum: CASE_STAGES,
       default: 'detected',
     },
     delayReason: {

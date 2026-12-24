@@ -1,0 +1,21 @@
+import { z } from 'zod';
+
+const wholeNumber = (min, max) => z.number().int().min(min).max(max);
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a 24-hour time such as 21:00');
+
+// Strict, so a misspelled setting is reported instead of silently ignored.
+export const settingsBody = z
+  .strictObject({
+    silentParcelHours: wholeNumber(1, 720),
+    highValuePence: wholeNumber(0, 100_000_000),
+    incidentMinParcels: wholeNumber(2, 1000),
+    incidentWindowHours: wholeNumber(1, 720),
+    approvalTimeoutMinutes: wholeNumber(1, 10_080),
+    quietHoursStart: clockTime,
+    quietHoursEnd: clockTime,
+    maxMessagesPerDelivery: wholeNumber(1, 20),
+    pilotMode: z.boolean(),
+    offSwitch: z.boolean(),
+  })
+  .partial()
+  .refine((changes) => Object.keys(changes).length > 0, 'Send at least one setting to change');

@@ -10,7 +10,7 @@ const cookieOptions = {
   path: '/api',
 };
 
-const publicUser = ({ id, name, email, role }) => ({ id, name, email, role });
+const publicUser = ({ _id, name, email, role }) => ({ _id, name, email, role });
 
 export async function login(req, res) {
   const { token, user } = await authService.login(req.valid.body);

@@ -31,7 +31,7 @@ describe('login', () => {
     const res = await login({ ...credentials, email: ' ADA@example.com ' });
 
     expect(res.status).toBe(200);
-    expect(res.body.user).toEqual({ id: user.id, name: 'Ada', email: staff.email, role: 'agent' });
+    expect(res.body.user).toEqual({ _id: user.id, name: 'Ada', email: staff.email, role: 'agent' });
     const [cookie] = res.headers['set-cookie'];
     expect(cookie).toMatch(/HttpOnly/);
     expect(cookie).toMatch(/SameSite=Strict/);

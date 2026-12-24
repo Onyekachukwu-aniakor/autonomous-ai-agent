@@ -4,10 +4,16 @@ import express from 'express';
 import helmet from 'helmet';
 import { connectDB } from './config/db.js';
 import { env } from './config/env.js';
+import { requireAuth } from './middleware/auth.js';
+import { requireDatabase } from './middleware/database.js';
 import { errorHandler, notFound } from './middleware/error.js';
+import approvalRoutes from './routes/approval.routes.js';
 import authRoutes from './routes/auth.routes.js';
+import caseRoutes from './routes/case.routes.js';
 import healthRoutes from './routes/health.routes.js';
+import incidentRoutes from './routes/incident.routes.js';
 import jobRoutes from './routes/job.routes.js';
+import settingsRoutes from './routes/settings.routes.js';
 import webhookRoutes from './routes/webhook.routes.js';
 
 const app = express();
@@ -24,6 +30,13 @@ app.use(cookieParser());
 
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
+
+// Checked here rather than in each route file, so a new route cannot forget it.
+const staffOnly = [requireDatabase, requireAuth];
+app.use('/api/cases', staffOnly, caseRoutes);
+app.use('/api/approvals', staffOnly, approvalRoutes);
+app.use('/api/incidents', staffOnly, incidentRoutes);
+app.use('/api/settings', staffOnly, settingsRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

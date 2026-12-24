@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk) and 4 (security) are done. The server has `/api/health` and `/api/auth` (login, logout, me). The webhook and job routes check signatures, then answer 501 until phases 6 and 9. The client has one status page and no login page yet (phase 10). Empty folders hold a `.gitkeep` until their phase; the policies, agent and most services described below are planned, not built.
+Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk) and 4 (security) are done. Phase 5 (core API) is built but not deployed yet. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents and settings. Approval decisions are recorded only; phase 8 makes them resume the agent. The webhook and job routes check signatures, then answer 501 until phases 6 and 9. The client has one status page and no login page yet (phase 10). Empty folders hold a `.gitkeep` until their phase; the policies, agent and most services described below are planned, not built.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -56,7 +56,7 @@ Flow: carrier webhook or QStash schedule → delay rules in code → one `DelayC
 
 ## Security conventions
 
-- **Staff routes** use `requireDatabase, requireAuth`, then `requireRole("admin")` where needed. `requireAuth` loads the user on every request, so removing someone takes effect at once.
+- **Staff routes** are mounted in `server.js` behind `staffOnly`; add `requireRole('admin')` in the route file where needed. Lists use `paginate()`, and Zod schemas are strict so misspelled filters fail. `requireAuth` loads the user on every request, so removing someone takes effect at once.
 - **Validate with `validate({ body, params, query })`** and read `req.valid`, never `req.body`. This also blocks MongoDB operators in input.
 - **Signature-checked routes** run `rawBody`, a `verify*` check, then `parseVerifiedJson`, in that order. All job routes inherit this from `routes/job.routes.js`.
 - **QStash signs the full URL**, so `SERVER_URL` must match the address it calls. Never build that URL from the Host header.
@@ -66,6 +66,7 @@ Flow: carrier webhook or QStash schedule → delay rules in code → one `DelayC
 ## Constraints that are easy to break
 
 - **No in-process workers, timers or in-memory state on the server.** Vercel functions are short-lived (300s on the free plan). Use QStash for background, delayed and scheduled work, and MongoDB for state.
+- **The server runs in Vercel's Dublin region** (`server/vercel.json`), beside the Atlas database in AWS eu-west-1. Move both together.
 - **`server/server.js` is the only entry file.** Vercel also detects `app.js`, `index.js` and their `src/` equivalents, so do not add those.
 - **Signature-checked routes need the raw body.** Keep the carrier, Zendesk and QStash routes above `express.json()` in `server.js`.
 - **The client calls `/api/*` on its own domain**, which `client/vercel.json` forwards to the server. This keeps the JWT cookie first-party. Locally, the Vite dev proxy does the same job. All requests go through the shared Axios instance in `client/src/api/` with `baseURL: "/api"`, never a hard-coded server URL.

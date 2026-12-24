@@ -19,3 +19,9 @@ export const CAUSES = [
 ];
 
 export const MESSAGE_TYPES = ['delay_update', 'holding', 'back_on_track', 'delivered'];
+
+export const CASE_STATUSES = ['open', 'closed']; // also used for incidents
+
+export const CASE_STAGES = ['detected', 'investigating', 'awaiting_approval', 'notified', 'with_staff'];
+
+export const APPROVAL_STATUSES = ['pending', 'approved', 'rejected'];
