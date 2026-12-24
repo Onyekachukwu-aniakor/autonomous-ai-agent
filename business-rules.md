@@ -13,7 +13,7 @@ Code decides this, not Claude. An active shipment is delayed when either is true
 
 - **Never delayed:** shipments that are delivered, cancelled or returned.
 - **Not yet shipped:** the silent parcel rule starts at the first carrier scan.
-- **No ETA:** if the promised date has passed and the parcel is not delivered, it counts as late.
+- **Promised date passed:** if the parcel is not delivered by then, it counts as late, even with no ETA or an old one.
 - **Promised date:** the delivery is on time until the end of that day, in the customer's time zone.
 - **Slips again:** a later ETA updates the open case. It does not open a second one.
 
@@ -33,7 +33,7 @@ The agent must choose one cause, based on carrier data:
 
 A cause is only clear when a carrier event supports it. Otherwise it is `Unknown`.
 
-**Shared incident:** 5 or more delayed parcels **(setting)** with the same carrier, location and cause within 24 hours are investigated once.
+**Shared incident:** 5 or more delayed parcels **(setting)** with the same carrier, location and cause within 24 hours are investigated once. More parcels can join while the incident is open, and it closes with its last case. Only weather, carrier backlog and customs holds are grouped, because address problems, failed attempts and damage belong to one parcel.
 
 ## 3. Approval
 
@@ -89,9 +89,13 @@ Used when Claude is unavailable or its draft fails the fact check.
 
 > Hi {firstName}, the carrier has marked your order {orderNumber} as delivered. We're sorry it arrived later than planned. If you don't have it, reply to this email and we'll help.
 
-### French backup templates
+### Other languages
 
-A French speaker must check these before the pilot. Other languages use English until a checked translation is added.
+Supported besides English: French (`fr`), Igbo (`ig`), Hausa (`ha`) and Yoruba (`yo`). The wording below is a draft. A fluent speaker must check each language before it is used with real customers. Until then, and for any other language, customers get English.
+
+Staff see an English version beside every message in another language, so they can approve what they understand. Ticket notes are always in English.
+
+### French
 
 **Delay with a new ETA**
 
@@ -109,6 +113,60 @@ A French speaker must check these before the pilot. Other languages use English 
 
 > Bonjour {firstName}, le transporteur indique que votre commande {orderNumber} a été livrée. Nous sommes désolés qu'elle soit arrivée plus tard que prévu. Si vous ne l'avez pas reçue, répondez à cet e-mail et nous vous aiderons.
 
+### Igbo
+
+**Delay with a new ETA**
+
+> Ndewo {firstName}, ngwaahịa ị zụrụ (nọmba {orderNumber}) na-egbu oge. Ụlọ ọrụ na-ebu ya na-atụ anya ugbu a iwetara gị ya na {newEta}. Ndo maka ichere a. Anyị na-eleba ya anya, anyị ga-agwakwa gị ma ọ bụrụ na ihe ọ bụla agbanwee. Ị nwere ike ịza email a ma ọ bụrụ na ị chọrọ enyemaka.
+
+**Delay without an ETA, also used as the holding message**
+
+> Ndewo {firstName}, ngwaahịa ị zụrụ (nọmba {orderNumber}) na-egbu oge, anyị na-achọpụtakwa ihe kpatara ya. Ndo maka ichere a. Anyị ga-agwa gị ozugbo anyị matakwuru. Ị nwere ike ịza email a ma ọ bụrụ na ị chọrọ enyemaka.
+
+**Back on track**
+
+> Ndewo {firstName}, ozi ọma: ngwaahịa ị zụrụ (nọmba {orderNumber}) amalitela ịga ije ọzọ, a na-atụkwa anya na ọ ga-abịarute na {newEta}. Daalụ maka ndidi gị.
+
+**Delivered**
+
+> Ndewo {firstName}, ụlọ ọrụ na-ebu ngwaahịa kwuru na e wetarala gị ngwaahịa ị zụrụ (nọmba {orderNumber}). Ndo na ọ bịarutere mgbe oge a tụrụ anya ya gachara. Ọ bụrụ na i nwetaghị ya, zaa email a, anyị ga-enyere gị aka.
+
+### Hausa
+
+**Delay with a new ETA**
+
+> Sannu {firstName}, odarku mai lamba {orderNumber} ta yi jinkiri. Kamfanin jigilar kaya yanzu yana sa ran kawo ta a ranar {newEta}. Muna ba ku haƙuri saboda jiran. Muna bibiyar lamarin kuma za mu sanar da ku idan wani abu ya canza. Kuna iya amsa wannan imel idan kuna buƙatar taimako.
+
+**Delay without an ETA, also used as the holding message**
+
+> Sannu {firstName}, odarku mai lamba {orderNumber} ta yi jinkiri kuma muna bincike kan lamarin. Muna ba ku haƙuri saboda jiran. Za mu sanar da ku da zarar mun sami ƙarin bayani. Kuna iya amsa wannan imel idan kuna buƙatar taimako.
+
+**Back on track**
+
+> Sannu {firstName}, albishir: odarku mai lamba {orderNumber} ta ci gaba da tafiya kuma ana sa ran isowarta a ranar {newEta}. Mun gode da haƙurinku.
+
+**Delivered**
+
+> Sannu {firstName}, kamfanin jigilar kaya ya nuna cewa an kai muku odarku mai lamba {orderNumber}. Muna ba ku haƙuri saboda ta iso a makare. Idan ba ku same ta ba, ku amsa wannan imel kuma za mu taimaka muku.
+
+### Yoruba
+
+**Delay with a new ETA**
+
+> Ẹ n lẹ́ {firstName}, ọjà tí ẹ rà (nọ́ńbà {orderNumber}) ti ń pẹ́. Ilé-iṣẹ́ tó ń gbé e ń retí báyìí láti gbé e dé ní {newEta}. Ẹ jọ̀ọ́, ẹ má bínú fún ìdúró yìí. A ń mójú tó o, a ó sì jẹ́ kí ẹ mọ̀ bí ohunkóhun bá yí padà. Ẹ lè fèsì sí ímeèlì yìí bí ẹ bá nílò ìrànlọ́wọ́.
+
+**Delay without an ETA, also used as the holding message**
+
+> Ẹ n lẹ́ {firstName}, ọjà tí ẹ rà (nọ́ńbà {orderNumber}) ti ń pẹ́, a sì ń wádìí ohun tó fà á. Ẹ jọ̀ọ́, ẹ má bínú fún ìdúró yìí. A ó jẹ́ kí ẹ mọ̀ ní kété tí a bá mọ̀ sí i. Ẹ lè fèsì sí ímeèlì yìí bí ẹ bá nílò ìrànlọ́wọ́.
+
+**Back on track**
+
+> Ẹ n lẹ́ {firstName}, ìròyìn ayọ̀: ọjà tí ẹ rà (nọ́ńbà {orderNumber}) ti ń bọ̀ lọ́nà padà, a sì ń retí pé yóò dé ní {newEta}. Ẹ ṣeun fún sùúrù yín.
+
+**Delivered**
+
+> Ẹ n lẹ́ {firstName}, ilé-iṣẹ́ tó ń gbé ọjà sọ pé wọ́n ti gbé ọjà tí ẹ rà (nọ́ńbà {orderNumber}) dé ọ̀dọ̀ yín. Ẹ jọ̀ọ́, ẹ má bínú pé ó pẹ́ ju bí a ti retí lọ. Bí ẹ kò bá tíì rí i gbà, ẹ fèsì sí ímeèlì yìí, a ó sì ràn yín lọ́wọ́.
+
 ## 6. Closing a case
 
 - **Delivered:** send the delivered message, solve the Zendesk ticket, and close the case.
@@ -116,7 +174,7 @@ A French speaker must check these before the pilot. Other languages use English 
 - **Back on time:** if the latest ETA is no longer late, send the back on track message only if the customer was already told about the delay. Then solve the ticket and close the case. A later slip opens a new case.
 - **Cancelled or returned:** close the case and send nothing. If a ticket exists, add a private note and solve it.
 - **Customer replies, or writes a new email about the delay:** staff take over, and the agent sends nothing more on that case. New emails are matched by the customer's address.
-- **Solved by staff in Zendesk:** close the case.
+- **Solved by staff in Zendesk:** close the case. It is not reopened for the same delay, only if the ETA changes again.
 
 If staff have taken over a case, the agent still closes it when the parcel is delivered, cancelled or returned, but sends no message.
 

@@ -12,6 +12,9 @@
     "start": "node server.js",
     "seed": "node scripts/seed.js",
     "create-user": "node scripts/createUser.js",
+    "check-now": "node scripts/checkNow.js",
+    "simulate": "node scripts/simulateScan.js",
+    "schedule": "node scripts/setupSchedule.js",
     "test": "vitest run",
     "lint": "eslint ."
   },

@@ -26,6 +26,8 @@ const envSchema = z.object({
   ZENDESK_WEBHOOK_SECRET: secret(16).refine((value) => value !== ZENDESK_PUBLIC_TEST_SECRET, {
     error: "must not be Zendesk's public test secret",
   }),
+  QSTASH_URL: z.url({ error: 'must be a full URL' }).default('https://qstash.upstash.io'),
+  QSTASH_TOKEN: secret(16),
   QSTASH_CURRENT_SIGNING_KEY: secret(16),
   QSTASH_NEXT_SIGNING_KEY: secret(16),
 });

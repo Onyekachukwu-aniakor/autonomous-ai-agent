@@ -1,6 +1,6 @@
 # Project Scope: Autonomous Delivery Delay Agent
 
-**Status:** phases 1 to 5 are done. Next: phase 6.
+**Status:** phases 1 to 6 are done. Next: phase 7.
 
 ## Goal
 
@@ -23,6 +23,7 @@ Detect when a customer's delivery is delayed, investigate the cause, open a supp
 - n8n or other workflow tools
 - A custom helpdesk: Zendesk holds the tickets and conversations
 - SMS or WhatsApp: email first, other channels later
+- Languages other than English, French, Igbo, Hausa and Yoruba: these customers get English
 - Combining several late parcels into one message for the same customer: may come later
 - Issuing refunds: the agent can only flag them for staff
 
@@ -226,8 +227,8 @@ Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in 
 | 4 | Security | JWT, roles, Zod, three signature checks | Bad requests are rejected |
 | 5 | Core API | Routes and handlers, first test deployment | Endpoints work on a Vercel URL |
 | 6 | Detection | Webhook, schedule, QStash, idempotency, incident grouping, closing cancelled, returned and back-on-time cases | Each late parcel opens one case, and every case can close |
-| 7 | AI agent | LangGraph, Claude, tools, backup template | It finds the cause and drafts an update |
-| 8 | Safe sending | Approvals, time limit, off switch, outbox, contact rules, French backup messages, staff alerts when the schedule stops, a job fails or Zendesk is down | One delay gives one message, and staff hear about failures |
+| 7 | AI agent | LangGraph, Claude, tools, backup template, drafts in the customer's language with an English version for staff | It finds the cause and drafts an update |
+| 8 | Safe sending | Approvals, time limit, off switch, outbox, contact rules, backup messages in French, Igbo, Hausa and Yoruba, staff alerts when the schedule stops, a job fails or Zendesk is down | One delay gives one message, and staff hear about failures |
 | 9 | Zendesk | Tickets, replies, matching new customer emails to cases, follow-through, auto-close | The full flow works in a trial account |
 | 10 | Dashboard | Login, cases, approvals, incidents, settings, staff (including changing your own password), cost, success measure | Staff can handle a case fully |
 | 11 | Testing | Duplicates, outages, attacks, about 30 delay cases, customer data time limits and deletion | The agent meets the quality bar |
@@ -247,4 +248,4 @@ Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in 
 1. Choose the real carrier service before the pilot, such as AfterShip or EasyPost
 2. Choose where real orders come from before the pilot, such as Shopify or WooCommerce. Until then, admins add them through `POST /api/orders`
 3. Confirm the customer data limits in section 7 of the business rules
-4. Have a French speaker check the French backup messages
+4. Have fluent speakers check the French, Igbo, Hausa and Yoruba messages

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security) and 5 (core API, first deployment) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents, settings, orders and users. Approval decisions are recorded, and a rejection hands the case to staff; phase 8 makes them resume the agent. The webhook and job routes check signatures, then answer 501 until phases 6 and 9. The client has one status page and no login page yet (phase 10). Empty folders hold a `.gitkeep` until their phase; the policies, agent and most services described below are planned, not built.
+Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment) and 6 (detection) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents, settings, orders and users. Approval decisions are recorded, and a rejection hands the case to staff; phase 8 makes them resume the agent. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. The Zendesk webhook checks signatures, then answers 501 until phase 9. New cases wait at stage `detected`; phase 7 investigates them. The client has one status page and no login page yet (phase 10). Empty folders hold a `.gitkeep` until their phase; the agent, approval policy, send gate and outbox described below are planned, not built.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -22,6 +22,9 @@ Read both before starting a phase.
 | Test | `npm test` | none yet |
 | Build | not needed | `npm run build` |
 | Load sample data | `npm run seed` (writes to the database in `.env`) | - |
+| Run the parcel check now | `npm run check-now` (uses the server in `SERVER_URL`) | - |
+| Act as the carrier | `npm run simulate -- FAKE1001GB late` (or `delivered`, `cancelled`) | - |
+| Set the 30-minute schedule | `npm run schedule -- https://delivery-delay-agent-server.vercel.app` | - |
 | Add a staff login | `npm run create-user` (interactive; needs a real terminal) | - |
 
 - One test file: `npx vitest run tests/server.test.js`
@@ -52,6 +55,14 @@ Flow: carrier webhook or QStash schedule → delay rules in code → one `DelayC
 - **Every customer message passes through the send gate and outbox**, including holding messages, backup templates and follow-ups. Nothing else may post a public Zendesk reply.
 - **Zendesk owns tickets and conversations; MongoDB owns everything else.** There is no `Ticket` model: `DelayCase` stores the Zendesk ticket ID. Zendesk sends the customer emails, so there is no separate email service.
 - **Carrier and Zendesk integrations have fake versions** for local development and tests. Zendesk stays fake until phase 9.
+
+## Detection
+
+- **`checkShipment()` in `delay.service.js` is the only way cases open or close automatically.** The webhook and the schedule both call it. It can run at any time, repeatedly or at once, so keep it that way.
+- **A webhook is only a prompt to look.** The check fetches current tracking from the carrier, so late or out-of-order webhooks do no harm.
+- **`causeRules.js` is a wording-based first guess** used for incident grouping. The agent confirms it. Only weather, backlog and customs can form an incident.
+- **A told customer's case stays open** when the parcel is delivered or back on time, until phase 9 sends the final message.
+- **Locally, `publishJob()` calls the server itself**, because QStash cannot reach localhost. Nothing is retried and there is no schedule locally.
 
 ## Data conventions
 

@@ -4,10 +4,11 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { env } from '../config/env.js';
 import app from '../server.js';
+import { useDatabase } from './helpers/useDatabase.js';
 
-// A verified request reaches the placeholder handler, which answers 501.
-const VERIFIED = 501;
-const body = '{"id": "evt_1",  "note": "late \u2013 snow"}'; // odd spacing: must be checked as sent
+useDatabase();
+
+const body = '{"eventId": "evt_1",  "trackingNumber": "T1", "note": "late \u2013 snow"}'; // odd spacing: must be checked as sent
 
 const post = (path, headers, content = body) =>
   request(app).post(path).set({ 'Content-Type': 'application/json', ...headers }).send(content);
@@ -21,7 +22,7 @@ describe('carrier webhook', () => {
   const path = '/api/webhooks/carrier';
 
   it('accepts a correct signature', async () => {
-    expect((await post(path, signed())).status).toBe(VERIFIED);
+    expect((await post(path, signed())).status).toBe(200);
   });
 
   it('rejects missing, wrong and tampered requests', async () => {
@@ -46,7 +47,7 @@ describe('zendesk webhook', () => {
   };
 
   it('accepts a correct signature', async () => {
-    expect((await post(path, signed)).status).toBe(VERIFIED);
+    expect((await post(path, signed)).status).toBe(501);
   });
 
   it('rejects missing, tampered and re-dated requests', async () => {
@@ -59,9 +60,10 @@ describe('zendesk webhook', () => {
 });
 
 describe('QStash jobs', () => {
-  const path = '/api/jobs/example';
+  const path = '/api/jobs/check-shipments';
+  const jobBody = '{ }';
   // Builds the token QStash sends, as described in the Upstash signature docs.
-  const signed = ({ key = env.QSTASH_CURRENT_SIGNING_KEY, content = body, url = path, expiresIn = 300 } = {}) => ({
+  const signed = ({ key = env.QSTASH_CURRENT_SIGNING_KEY, content = jobBody, url = path, expiresIn = 300 } = {}) => ({
     'upstash-signature': jwt.sign(
       { body: createHash('sha256').update(content).digest('base64url') },
       key,
@@ -70,16 +72,16 @@ describe('QStash jobs', () => {
   });
 
   it('accepts the current key, the next key and an empty body', async () => {
-    expect((await post(path, signed())).status).toBe(VERIFIED);
-    expect((await post(path, signed({ key: env.QSTASH_NEXT_SIGNING_KEY }))).status).toBe(VERIFIED);
-    expect((await post(path, signed({ content: '' }), '')).status).toBe(VERIFIED);
+    expect((await post(path, signed(), jobBody)).status).toBe(200);
+    expect((await post(path, signed({ key: env.QSTASH_NEXT_SIGNING_KEY }), jobBody)).status).toBe(200);
+    expect((await post(path, signed({ content: '' }), '')).status).toBe(200);
   });
 
   it('rejects missing, forged, expired, tampered and misdirected requests', async () => {
-    expect((await post(path, {})).status).toBe(401);
-    expect((await post(path, signed({ key: 'someone-elses-key' }))).status).toBe(401);
-    expect((await post(path, signed({ expiresIn: -60 }))).status).toBe(401);
+    expect((await post(path, {}, jobBody)).status).toBe(401);
+    expect((await post(path, signed({ key: 'someone-elses-key' }), jobBody)).status).toBe(401);
+    expect((await post(path, signed({ expiresIn: -60 }), jobBody)).status).toBe(401);
     expect((await post(path, signed(), '{}')).status).toBe(401);
-    expect((await post(path, signed({ url: '/api/jobs/other' }))).status).toBe(401);
+    expect((await post(path, signed({ url: '/api/jobs/other' }), jobBody)).status).toBe(401);
   });
 });

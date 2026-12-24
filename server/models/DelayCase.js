@@ -24,6 +24,10 @@ const delayCaseSchema = new mongoose.Schema(
     cause: { type: String, enum: CAUSES, default: 'unknown' },
     // The carrier events that support the cause. No evidence means not clear.
     causeEventIds: [String],
+    causeLocation: String,
+    carrier: String,
+    // The shipment's ETA version when last checked. A higher one means it slipped again.
+    etaVersion: { type: Number, default: 0 },
 
     zendeskTicketId: String,
     ticketStatus: { type: String, enum: ['new', 'open', 'pending', 'solved'] },
@@ -54,5 +58,7 @@ delayCaseSchema.index(
   { unique: true, partialFilterExpression: { status: 'open' } },
 );
 delayCaseSchema.index({ status: 1, createdAt: -1 });
+// For counting similar cases when looking for a shared incident.
+delayCaseSchema.index({ carrier: 1, causeLocation: 1, cause: 1, createdAt: -1 });
 
 export default mongoose.model('DelayCase', delayCaseSchema);

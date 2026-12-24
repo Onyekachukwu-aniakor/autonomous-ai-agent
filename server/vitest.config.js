@@ -12,6 +12,8 @@ export default defineConfig({
       JWT_SECRET: 'test-jwt-secret-that-is-long-enough',
       CARRIER_WEBHOOK_SECRET: 'test-carrier-secret',
       ZENDESK_WEBHOOK_SECRET: 'test-zendesk-secret',
+      QSTASH_URL: 'https://qstash.test',
+      QSTASH_TOKEN: 'test-qstash-token',
       QSTASH_CURRENT_SIGNING_KEY: 'test-qstash-current-key',
       QSTASH_NEXT_SIGNING_KEY: 'test-qstash-next-key',
     },
