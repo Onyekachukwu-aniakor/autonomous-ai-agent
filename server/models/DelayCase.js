@@ -29,6 +29,29 @@ const delayCaseSchema = new mongoose.Schema(
     // The shipment's ETA version when last checked. A higher one means it slipped again.
     etaVersion: { type: Number, default: 0 },
 
+    // Changes whenever something the investigation relies on changes.
+    factsKey: String,
+    investigation: {
+      type: new mongoose.Schema(
+        { summary: String, source: { type: String, enum: ['claude', 'incident', 'rules'] }, at: Date },
+        { _id: false },
+      ),
+    },
+    // The message waiting to be approved or sent. Staff read the English version.
+    draft: {
+      type: new mongoose.Schema(
+        {
+          text: { type: String, required: true },
+          english: { type: String, required: true },
+          language: { type: String, required: true },
+          source: { type: String, enum: ['claude', 'template'], required: true },
+          etaVersion: Number,
+          createdAt: Date,
+        },
+        { _id: false },
+      ),
+    },
+
     zendeskTicketId: String,
     ticketStatus: { type: String, enum: ['new', 'open', 'pending', 'solved'] },
 

@@ -1,6 +1,7 @@
 import { AppError } from '../../config/errors.js';
 import { publishJob } from '../integrations/qstash/index.js';
 import { checkShipmentPage } from '../services/delay.service.js';
+import { investigateCase } from '../services/investigation.service.js';
 
 export async function checkShipments(req, res) {
   const { summary, next } = await checkShipmentPage(req.valid.body.after);
@@ -18,4 +19,8 @@ export async function checkShipments(req, res) {
     await publishJob('check-shipments', { after: next }, { deduplicationId });
   }
   res.json({ ...summary, more: Boolean(next) });
+}
+
+export async function runInvestigation(req, res) {
+  res.json({ result: await investigateCase(req.valid.body.caseId) });
 }

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment) and 6 (detection) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents, settings, orders and users. Approval decisions are recorded, and a rejection hands the case to staff; phase 8 makes them resume the agent. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. The Zendesk webhook checks signatures, then answers 501 until phase 9. New cases wait at stage `detected`; phase 7 investigates them. The client has one status page and no login page yet (phase 10). Empty folders hold a `.gitkeep` until their phase; the agent, approval policy, send gate and outbox described below are planned, not built.
+Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection) and 7 (AI agent) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents, settings, orders and users. Approval decisions are recorded, and a rejection hands the case to staff; phase 8 makes them resume the agent. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. The Zendesk webhook checks signatures, then answers 501 until phase 9. The `investigate-case` job then finds the cause and saves a draft message on the case, which waits at stage `investigated` for phase 8. Nothing is sent to customers yet. The client has one status page and no login page yet (phase 10). Empty folders hold a `.gitkeep` until their phase; the approval policy, send gate and outbox described below are planned, not built.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -29,6 +29,7 @@ Read both before starting a phase.
 
 - One test file: `npx vitest run tests/server.test.js`
 - One test by name: `npx vitest run -t "returns 503"`
+- If every file fails with "Vitest failed to find the runner", the terminal opened the folder as `c:\`. Change to the same path with a capital `C:\`.
 
 The server will not start unless every setting in `config/env.js` is valid; `.env.example` lists them. Tests override them in `vitest.config.js` so they never reach the real database or use real secrets; add new settings there too. Tests that need MongoDB call `useDatabase()` from `tests/helpers/`, which uses a temporary in-memory server. Its version is pinned in `package.json` to a copy cached outside OneDrive. Port 5000 is taken by Windows on this machine, which is why the server uses 5050. The Vite proxy must match.
 
@@ -63,6 +64,20 @@ Flow: carrier webhook or QStash schedule → delay rules in code → one `DelayC
 - **`causeRules.js` is a wording-based first guess** used for incident grouping. The agent confirms it. Only weather, backlog and customs can form an incident.
 - **A told customer's case stays open** when the parcel is delivered or back on time, until phase 9 sends the final message.
 - **Locally, `publishJob()` calls the server itself**, because QStash cannot reach localhost. Nothing is retried and there is no schedule locally.
+
+## The agent
+
+Graph (`controllers/agent/graph.js`): `load_case` → `investigate` ↔ `use_tools` → `write_draft` (two tries) → `save`, with `cause_from_rules` and `backup_template` for when Claude cannot be used.
+
+- **`queueInvestigations()` starts runs and `investigateCase()` does one.** Both are safe to repeat. The 30-minute check queues every case still waiting, so a lost job recovers by itself.
+- **`factsKey` on the case identifies what a run is based on** (ETA version, delay reason, problem event). If it changes, a result in progress is dropped and an investigated case goes back to `detected`. Add anything else that should trigger a new look to `makeFactsKey()`.
+- **Claude never sees names, emails, order numbers or tracking numbers.** It writes `{firstName}`, `{orderNumber}` and `{newEta}`, and code fills them in. That is also why `factCheck.js` can reject any digit in a draft.
+- **Tools take no input**, so Claude can only read the case being investigated.
+- **`confirmCause()` has the last word on the cause:** no supporting carrier event, or carrier wording that disagrees, means `unknown`.
+- **A shared incident is investigated once,** through its oldest waiting case. The others are queued when that finishes and reuse `incident.summary`.
+- **Any Claude failure is a `ClaudeUnavailable` error**, which leads to the backup template. The reason is saved in `AgentRun.error` even though the run completes, so check there if templates appear unexpectedly.
+- **Limits per run:** 5 investigation calls, 2 drafts, $0.50, 200 seconds. After 3 failed attempts Claude is skipped.
+- Tests replace `claude.invoke`; they never call the real API.
 
 ## Data conventions
 

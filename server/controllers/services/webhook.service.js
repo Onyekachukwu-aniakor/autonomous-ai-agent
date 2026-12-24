@@ -2,6 +2,7 @@ import Shipment from '../../models/Shipment.js';
 import WebhookEvent from '../../models/WebhookEvent.js';
 import { carrier } from '../integrations/carrier/index.js';
 import { checkShipment } from './delay.service.js';
+import { queueInvestigations } from './investigation.service.js';
 
 async function saveEvent(key, payload) {
   try {
@@ -31,6 +32,7 @@ export async function handleCarrierEvent(payload) {
       return 'ignored';
     }
     await checkShipment(shipment._id);
+    await queueInvestigations({ shipment: shipment._id });
     await WebhookEvent.updateOne(
       { _id: event._id },
       { $set: { status: 'processed', processedAt: new Date() }, $unset: { error: 1 } },

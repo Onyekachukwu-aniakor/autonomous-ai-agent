@@ -1,6 +1,6 @@
 # Project Scope: Autonomous Delivery Delay Agent
 
-**Status:** phases 1 to 6 are done. Next: phase 7.
+**Status:** phases 1 to 7 are done. Next: phase 8.
 
 ## Goal
 
@@ -115,9 +115,10 @@ Autonomous AI Agent/
 |  |- controllers/           Umbrella for everything controller-related
 |  |  |- handlers/           auth, case, approval, incident, settings,
 |  |  |                      metrics, webhook, job
-|  |  |- services/           auth, delay, case, incident, ticket, outbox,
-|  |  |                      followUp, metrics
-|  |  |- policies/           approval, factCheck, contactRules, offSwitch
+|  |  |- services/           auth, delay, case, incident, investigation,
+|  |  |                      ticket, outbox, followUp, metrics
+|  |  |- policies/           delayRules, causeRules, factCheck, approval,
+|  |  |                      contactRules, offSwitch
 |  |  |- integrations/       carrier, zendesk, qstash (plus fake versions)
 |  |  '- agent/              graph, state, prompts, templates, nodes/, tools/
 |  |- tests/
@@ -178,7 +179,8 @@ A message held during quiet hours goes through these checks again before it is s
 | Step | Unique key | Prevents |
 |---|---|---|
 | Webhook received | Carrier + event ID | Processing an event twice |
-| Case opened | Shipment ID, open cases only | Two investigations |
+| Case opened | Shipment ID, open cases only | Two cases |
+| Agent run | Case ID + a key for the facts it is based on | Paying for the same investigation twice |
 | Ticket created | Case ID, stored as Zendesk `external_id` | Duplicate tickets |
 | Message sent | Case ID + message type + ETA version | Duplicate messages |
 
@@ -199,7 +201,7 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 - Staff are switched off, not deleted, so past approvals still show who decided.
 - Webhook, carrier and customer text is untrusted input to the agent. Permissions are enforced in code, not in the prompt.
 - The agent's investigation tools are read-only.
-- Agent runs have limits on steps and spend.
+- Agent runs have limits on steps, time and spend ($0.50 each). A typical case costs about $0.02 to $0.04.
 
 ## API
 

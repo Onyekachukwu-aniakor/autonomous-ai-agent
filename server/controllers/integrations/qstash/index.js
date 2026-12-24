@@ -8,24 +8,27 @@ const jobUrl = (name, server = env.SERVER_URL) => new URL(`/api/jobs/${name}`, s
 
 // QStash cannot reach a server on this computer, so locally we send the job
 // ourselves, signed the same way. Nothing is retried.
+let localJobs = Promise.resolve(); // one at a time
 function sendLocally(url, body) {
-  const signature = jwt.sign({ body: createHash('sha256').update(body).digest('base64url') }, env.QSTASH_CURRENT_SIGNING_KEY, {
-    issuer: 'Upstash',
-    subject: url,
-    expiresIn: '5m',
-    notBefore: 0,
-  });
-  fetch(url, { method: 'POST', headers: { 'upstash-signature': signature }, body })
+  const sign = () =>
+    jwt.sign({ body: createHash('sha256').update(body).digest('base64url') }, env.QSTASH_CURRENT_SIGNING_KEY, {
+      issuer: 'Upstash',
+      subject: url,
+      expiresIn: '5m',
+      notBefore: 0,
+    });
+  localJobs = localJobs
+    .then(() => fetch(url, { method: 'POST', headers: { 'upstash-signature': sign() }, body }))
     .then(async (res) => console.log(`Local job ${url}: ${res.status} ${await res.text()}`))
     .catch((error) => console.error(`Local job ${url} failed:`, error.message));
 }
 
 // QStash ignores a repeated deduplicationId for a limited time only, so every
 // job must also be safe to run twice.
-export async function publishJob(name, body, { deduplicationId } = {}) {
+export async function publishJob(name, body, { deduplicationId, flowControl } = {}) {
   const url = jobUrl(name);
   if (new URL(url).hostname === 'localhost') return sendLocally(url, JSON.stringify(body));
-  await client.publishJSON({ url, body, deduplicationId, retries: 3 });
+  await client.publishJSON({ url, body, deduplicationId, flowControl, retries: 3 });
 }
 
 // Using a fixed ID replaces the schedule instead of adding another.

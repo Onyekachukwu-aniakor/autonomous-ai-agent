@@ -16,6 +16,7 @@ export default defineConfig({
       QSTASH_TOKEN: 'test-qstash-token',
       QSTASH_CURRENT_SIGNING_KEY: 'test-qstash-current-key',
       QSTASH_NEXT_SIGNING_KEY: 'test-qstash-next-key',
+      ANTHROPIC_API_KEY: 'test-anthropic-key',
     },
   },
 });

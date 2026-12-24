@@ -15,6 +15,9 @@ const agentRunSchema = new mongoose.Schema(
       enum: ['queued', 'running', 'paused', 'completed', 'failed'],
       default: 'queued',
     },
+    // Set while running. Once it passes, the run was cut off and may be taken over.
+    leaseUntil: Date,
+    attempts: { type: Number, default: 0 },
     model: String,
     inputTokens: { type: Number, default: 0 },
     outputTokens: { type: Number, default: 0 },
@@ -22,6 +25,7 @@ const agentRunSchema = new mongoose.Schema(
     steps: [
       { _id: false, name: { type: String, required: true }, detail: String, at: { type: Date, required: true } },
     ],
+    // Also set on a completed run that had to manage without Claude.
     error: String,
     startedAt: Date,
     finishedAt: Date,

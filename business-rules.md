@@ -185,4 +185,4 @@ These limits are starting points. The person responsible for data protection mus
 - **Closed cases:** 12 months after closing, remove the customer's name, email and message text. Keep the anonymous figures for reporting.
 - **Raw webhook data:** delete after 30 days.
 - **Deletion requests:** an admin can remove one customer's personal data. Their data in Zendesk must be deleted too.
-- **Claude:** send only what the investigation needs, never the customer's email address.
+- **Claude:** send only what the investigation needs, never the customer's name, email address, order number or tracking number. The system fills in the name and order number afterwards.

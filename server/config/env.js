@@ -30,6 +30,7 @@ const envSchema = z.object({
   QSTASH_TOKEN: secret(16),
   QSTASH_CURRENT_SIGNING_KEY: secret(16),
   QSTASH_NEXT_SIGNING_KEY: secret(16),
+  ANTHROPIC_API_KEY: secret(16),
 });
 
 const result = envSchema.safeParse(process.env);

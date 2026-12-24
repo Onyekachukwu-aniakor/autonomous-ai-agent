@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import DelayCase from '../../models/DelayCase.js';
 import Settings from '../../models/Settings.js';
 import Shipment from '../../models/Shipment.js';
@@ -5,6 +6,7 @@ import { carrier } from '../integrations/carrier/index.js';
 import { findCause } from '../policies/causeRules.js';
 import { FINISHED_STATUSES, findDelay } from '../policies/delayRules.js';
 import { closeIncidentIfEmpty, joinIncident } from './incident.service.js';
+import { queueInvestigations } from './investigation.service.js';
 
 const PAGE_SIZE = 50;
 const AT_ONCE = 5; // polite to the carrier, and well inside Vercel's time limit
@@ -35,6 +37,11 @@ async function syncShipment(id) {
   }
   throw new Error(`Shipment ${id} kept changing while it was being checked`);
 }
+
+// Identifies what an investigation is based on. A new key means the old findings
+// and draft are out of date.
+const makeFactsKey = (etaVersion, delayReason, { causeEventIds }) =>
+  createHash('sha256').update(JSON.stringify([etaVersion, delayReason, causeEventIds])).digest('hex').slice(0, 16);
 
 async function openCase(shipment, values) {
   // If staff solved the last case, do not reopen it for the same delay.
@@ -94,16 +101,19 @@ export async function checkShipment(id, { settings, now = new Date() } = {}) {
 
   const { etaVersion } = shipment;
   const cause = findCause(shipment.events);
+  const factsKey = makeFactsKey(etaVersion, delayReason, cause);
   let result = 'unchanged';
 
   if (!delayCase) {
-    delayCase = await openCase(shipment, { delayReason, etaVersion, ...cause });
+    delayCase = await openCase(shipment, { delayReason, etaVersion, factsKey, ...cause });
     if (!delayCase) return 'unchanged';
     result = 'opened';
   } else {
+    // Something changed since the agent looked, so it must look again.
+    if (delayCase.stage === 'investigated' && delayCase.factsKey !== factsKey) delayCase.stage = 'detected';
     // Once investigated, the cause belongs to the agent or to staff.
     const canReviseCause = delayCase.stage === 'detected' && !delayCase.incident;
-    delayCase.set({ delayReason, etaVersion, ...(canReviseCause && cause) });
+    delayCase.set({ delayReason, etaVersion, factsKey, ...(canReviseCause && cause) });
     if (delayCase.isModified()) {
       await delayCase.save();
       result = 'updated';
@@ -142,5 +152,7 @@ export async function checkShipmentPage(after) {
       }
     });
   }
+  // After the whole page, so that shared incidents have formed first.
+  await queueInvestigations({ shipment: { $in: page.map(({ _id }) => _id) } });
   return { summary, next: page.length === PAGE_SIZE ? page.at(-1)._id.toString() : null };
 }
