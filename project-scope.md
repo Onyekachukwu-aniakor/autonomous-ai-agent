@@ -166,8 +166,8 @@ A message held during quiet hours goes through these checks again before it is s
 | Approval time limit | 1 hour |
 | Quiet hours | 9pm to 8am |
 | Maximum messages per delivery | 3 |
-| High-value order amount | 200 (placeholder, to be confirmed) |
-| Parcels that make a shared incident | 10 (placeholder, to be confirmed) |
+| High-value order amount | £50 or more (currency: GBP), rising to £150 after the pilot if staff approve nearly all messages unchanged |
+| Parcels that make a shared incident | 5 or more |
 
 ## Idempotency
 
@@ -210,7 +210,7 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 | 10 | Dashboard | Cases, approvals, incidents, settings, cost, success measure | Staff can handle a case fully |
 | 11 | Testing | Duplicates, outages, attacks, about 30 delay cases | The agent meets the quality bar |
 | 12 | Pilot | Paid Vercel plan, real carrier, staff approve everything | Staff trust the results |
-| 13 | Automation | Automatic routine updates, switched on gradually | Routine updates need no staff action |
+| 13 | Automation | Automatic routine updates, switched on gradually; review raising the high-value amount to £150 | Routine updates need no staff action |
 
 ## Constraints
 
@@ -222,6 +222,4 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 
 ## Open decisions
 
-1. Confirm the high-value amount (200) and its currency
-2. Confirm the shared incident size (10 parcels)
-3. Choose the real carrier service before the pilot, such as AfterShip or EasyPost
+1. Choose the real carrier service before the pilot, such as AfterShip or EasyPost

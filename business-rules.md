@@ -33,14 +33,14 @@ The agent must choose one cause, based on carrier data:
 
 A cause is only clear when a carrier event supports it. Otherwise it is `Unknown`.
 
-**Shared incident:** 10 or more delayed parcels **(setting)** with the same carrier, location and cause within 24 hours are investigated once.
+**Shared incident:** 5 or more delayed parcels **(setting)** with the same carrier, location and cause within 24 hours are investigated once.
 
 ## 3. Approval
 
 | Situation | Action |
 |---|---|
 | Clear cause and none of the rows below | Send automatically |
-| Order total is 200 or more **(setting)** | Staff approve |
+| Order total is £50 or more **(setting)** | Staff approve |
 | A refund or compensation is involved | Staff approve |
 | Cause is not clear | Staff approve |
 | Pilot mode is on **(setting)** | Staff approve everything |
@@ -48,6 +48,8 @@ A cause is only clear when a carrier event supports it. Otherwise it is `Unknown
 - If staff do not respond within 1 hour **(setting)**, the holding message is sent. The approval stays open.
 - The holding message is off during the pilot.
 - The agent never promises or issues a refund.
+- All amounts are in British pounds (GBP).
+- The high-value amount stays at £50 during the pilot. After the pilot, an admin raises it to £150 if staff approved nearly all messages unchanged. It never changes automatically.
 
 ## 4. Contacting customers
 
