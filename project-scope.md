@@ -1,0 +1,227 @@
+# Project Scope: Autonomous Delivery Delay Agent
+
+**Status:** phases 1 and 2 are done. Next: phase 3.
+
+## Goal
+
+Detect when a customer's delivery is delayed, investigate the cause, open a support ticket, and update the customer **before they contact support to complain**.
+
+**Success measure:** the share of late customers who were told about the delay before they contacted support.
+
+## Scope
+
+**Included**
+
+- Delay detection from carrier webhooks and a scheduled check
+- Investigation by an AI agent
+- Zendesk tickets, customer updates and customer replies
+- Staff dashboard for cases, approvals, incidents, metrics and settings
+- Follow-up messages and automatic ticket closing
+
+**Not included**
+
+- n8n or other workflow tools
+- A custom helpdesk: Zendesk holds the tickets and conversations
+- SMS or WhatsApp: email first, other channels later
+- Issuing refunds: the agent can only flag them for staff
+
+## Technology
+
+| Area | Choice |
+|---|---|
+| Client | React, JavaScript, Vite |
+| Styling | Tailwind CSS v4, through the `@tailwindcss/vite` plugin |
+| Client routing | React Router v7 (`react-router@7` package) |
+| Client API calls | Axios, through one shared instance |
+| Server | Node.js 22, Express, MVC, `server.js` as the main file |
+| Database | MongoDB Atlas, Mongoose |
+| AI | LangGraph with Claude Opus (`claude-opus-5-6`) through `@langchain/anthropic` |
+| Agent state | MongoDB checkpointer for LangGraph |
+| Webhooks | Incoming from the carrier and Zendesk, received by Express and verified with Node `crypto` |
+| API | REST API built with Express, under `/api` |
+| Queue and schedule | QStash |
+| Tickets and customer email | Zendesk |
+| Authentication | JWT in an `httpOnly` cookie, with staff roles |
+| Validation | Zod |
+| Hosting | Vercel, two projects (client and server) from one GitHub repo |
+| Packages | npm |
+
+## Architecture
+
+```
+ Carrier webhook                 QStash schedule (every 30 min)
+        | HMAC signature                  | QStash signature
+        v                                 v
++--------------------- server/ - Express MVC on Vercel --------------------+
+| server.js -> routes -> middleware -> controllers (umbrella) -> models    |
+|                                                                          |
+| ignore repeats -> delay rules (code) -> one case per shipment            |
+|                                          |                               |
+|        many late parcels, same cause? ---+                               |
+|            yes -> one shared incident    | no -> its own case            |
++------------------------------------------+-------------------------------+
+                                           v QStash job
++--------------------- LangGraph + Claude Opus ----------------------------+
+| load case -> investigate <-> read-only tools (or reuse incident cause)   |
+|   -> create Zendesk ticket (private note)                                |
+|   -> draft update (Claude unavailable -> backup template)                |
+|   -> approval rules (code)                                               |
+|        | routine      | refund / high value / unclear -> PAUSE           |
+|        |              |- staff approve -----------------+                |
+|        |              '- no answer in 1 hour -> holding message -+       |
+|        v                                                v        v       |
+|   SEND GATE: off switch -> fact check -> recheck status -> contact rules |
+|        v                                                                 |
+|   OUTBOX -> public reply on the ticket, once only                        |
++---------------+---------------------------------------+------------------+
+                v                                       v
+          MongoDB Atlas                             Zendesk <-----> Customer
+                ^                                       |    email / replies
+                '---------- signed webhook <------------'
+
+ Follow-through: back on track or delivered -> final update -> close ticket
+```
+
+**Data ownership:** Zendesk holds tickets and the customer conversation. MongoDB holds orders, shipments, delay cases, approvals and agent runs. Each delay case stores its Zendesk ticket ID.
+
+## Folder structure
+
+```
+Autonomous AI Agent/
+|- client/                   View
+|  |- src/
+|  |  |- api/                shared Axios instance and API calls
+|  |  |- components/ context/ hooks/
+|  |  |- pages/              Login, Cases, CaseDetail, Approvals,
+|  |  |                      Incidents, Metrics, Settings
+|  |  |- App.jsx             React Router routes
+|  |  |- index.css           Tailwind import and theme
+|  |  '- main.jsx
+|  |- vite.config.js         Tailwind plugin, local /api proxy
+|  '- vercel.json            forwards /api/* to the server
+|- server/
+|  |- config/                db, env, claude
+|  |- models/                Model: User, Customer, Order, Shipment,
+|  |                         DelayCase, Incident, AgentRun, Approval,
+|  |                         WebhookEvent, Outbox, Settings
+|  |- routes/                URLs only
+|  |- middleware/            auth, role, validate, error, verifyCarrier,
+|  |                         verifyQstash, verifyZendesk
+|  |- validators/            Zod schemas
+|  |- controllers/           Umbrella for everything controller-related
+|  |  |- handlers/           auth, case, approval, incident, settings,
+|  |  |                      metrics, webhook, job
+|  |  |- services/           delay, case, incident, ticket, outbox,
+|  |  |                      followUp, metrics
+|  |  |- policies/           approval, factCheck, contactRules, offSwitch
+|  |  |- integrations/       carrier, zendesk, qstash (plus fake versions)
+|  |  '- agent/              graph, state, prompts, templates, nodes/, tools/
+|  |- tests/
+|  '- server.js              main file
+|- README.md
+|- CLAUDE.md
+|- business-rules.md
+'- project-scope.md
+```
+
+Only `handlers/` may use `req` and `res`. Handlers call the other folders, never the reverse.
+
+## Business rules
+
+This is a summary. [business-rules.md](business-rules.md) has the full rules, edge cases and message templates.
+
+### Detecting a delay
+
+Plain code decides, not Claude. A delivery is delayed when either is true:
+
+- the latest ETA is after the promised date
+- there has been no carrier scan for 48 hours
+
+If many parcels are late for the same reason, the cause is investigated once as a shared incident. Each customer still gets their own ticket and message.
+
+### Approval
+
+| Situation | Action |
+|---|---|
+| Routine delay with a clear cause | Send automatically |
+| Refund, high-value order, or unclear cause | Pause for staff approval |
+| No staff response within 1 hour | Send a safe holding message |
+| Pilot phase | Staff approve every message; the holding message is off |
+
+### Before any customer message is sent
+
+1. **Off switch:** if on, nothing goes to customers. Investigation and private notes continue.
+2. **Fact check:** dates and causes must match carrier data. Claude must not guess.
+3. **Status recheck:** cancel the message if the parcel has arrived or staff have already replied.
+4. **Contact rules:** respect language, contact preferences, quiet hours and the message limit.
+
+A message held during quiet hours goes through these checks again before it is sent. Application code chooses the recipient, never Claude. If Claude is unavailable or its draft fails the fact check, a backup template is used.
+
+### Default settings (editable in the dashboard)
+
+| Setting | Default |
+|---|---|
+| Hours without a scan | 48 |
+| Scheduled check | Every 30 minutes |
+| Approval time limit | 1 hour |
+| Quiet hours | 9pm to 8am |
+| Maximum messages per delivery | 3 |
+| High-value order amount | 200 (placeholder, to be confirmed) |
+| Parcels that make a shared incident | 10 (placeholder, to be confirmed) |
+
+## Idempotency
+
+| Step | Unique key | Prevents |
+|---|---|---|
+| Webhook received | Carrier + event ID | Processing an event twice |
+| Case opened | Shipment ID, open cases only | Two investigations |
+| Ticket created | Case ID, stored as Zendesk `external_id` | Duplicate tickets |
+| Message sent | Case ID + message type + ETA version | Duplicate messages |
+
+The ETA version allows a new update if the delivery slips again. Outgoing actions are saved in the outbox before they are sent, so a crash cannot silently lose one.
+
+## Security
+
+| Route | Caller | Check |
+|---|---|---|
+| `/api/webhooks/carrier` | Carrier | HMAC of the raw body |
+| `/api/webhooks/zendesk` | Zendesk | Zendesk webhook signature |
+| `/api/jobs/*` | QStash | QStash signature |
+| Other `/api/*` routes | Staff | JWT cookie and role check (login is public) |
+
+- Each caller has its own secret.
+- Webhook, carrier and customer text is untrusted input to the agent. Permissions are enforced in code, not in the prompt.
+- The agent's investigation tools are read-only.
+- Agent runs have limits on steps and spend.
+
+## Phases
+
+| # | Phase | What gets built | Done when |
+|---|---|---|---|
+| 1 | Rules | Delay, approval, contact and message rules | Open decisions below are settled |
+| 2 | Setup | GitHub repo, client (Tailwind, React Router, Axios), server, Atlas, API keys | Both apps run locally |
+| 3 | Models | Schemas, unique indexes, sample data, fake carrier and Zendesk | Sample late parcels exist |
+| 4 | Security | JWT, roles, Zod, three signature checks | Bad requests are rejected |
+| 5 | Core API | Routes and handlers, first test deployment | Endpoints work on a Vercel URL |
+| 6 | Detection | Webhook, schedule, QStash, idempotency, incident grouping | Each late parcel opens one case |
+| 7 | AI agent | LangGraph, Claude, tools, backup template | It finds the cause and drafts an update |
+| 8 | Safe sending | Approvals, time limit, off switch, outbox, contact rules | One delay gives one message |
+| 9 | Zendesk | Tickets, replies, follow-through, auto-close | The full flow works in a trial account |
+| 10 | Dashboard | Cases, approvals, incidents, settings, cost, success measure | Staff can handle a case fully |
+| 11 | Testing | Duplicates, outages, attacks, about 30 delay cases | The agent meets the quality bar |
+| 12 | Pilot | Paid Vercel plan, real carrier, staff approve everything | Staff trust the results |
+| 13 | Automation | Automatic routine updates, switched on gradually | Routine updates need no staff action |
+
+## Constraints
+
+- **Node.js:** 22.13 or newer (developed on 22.19). React Router stays on v7 because v8 needs Node 22.22.
+- **Vercel:** functions stop after 300 seconds on the free plan and 800 on Pro. There is no always-on worker, so QStash calls the server and agent runs must be able to resume.
+- **Zendesk:** paid, with a limited trial. Use the fake version until phase 9.
+- **Zendesk triggers:** default triggers may email customers when a ticket is created. Adjust them so only the approved update goes out.
+- **Claude:** API usage is billed separately from a claude.ai subscription. Opus 5.6 requires 30-day data retention, so avoid sending customer data the agent does not need.
+
+## Open decisions
+
+1. Confirm the high-value amount (200) and its currency
+2. Confirm the shared incident size (10 parcels)
+3. Choose the real carrier service before the pilot, such as AfterShip or EasyPost

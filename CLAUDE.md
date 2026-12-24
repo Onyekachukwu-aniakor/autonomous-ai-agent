@@ -1,0 +1,66 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Current state
+
+Phases 1 (rules) and 2 (setup) are done. The server has only `/api/health`, and the client has one status page. Empty folders hold a `.gitkeep` until their phase; the agent, models and integrations described below are planned, not built.
+
+- [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
+- [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
+
+Read both before starting a phase.
+
+## Commands
+
+`client/` and `server/` are separate npm projects with their own lockfiles. There is no root `package.json`; run commands inside each folder.
+
+| Task | `server/` | `client/` |
+|---|---|---|
+| Run locally | `npm run dev` (port 5050) | `npm run dev` (port 5173) |
+| Lint | `npm run lint` | `npm run lint` |
+| Test | `npm test` | none yet |
+| Build | not needed | `npm run build` |
+
+- One test file: `npx vitest run tests/server.test.js`
+- One test by name: `npx vitest run -t "returns 503"`
+
+The server needs `MONGODB_URI` in `server/.env`. Tests override it in `vitest.config.js` so they never reach the real database; keep it that way. Port 5000 is taken by Windows on this machine, which is why the server uses 5050. The Vite proxy must match.
+
+## What this is
+
+An agent that detects delayed deliveries, investigates the cause, opens a Zendesk ticket and updates the customer before they complain. React/Vite client (Tailwind CSS v4, React Router v7, Axios), Express MVC server, MongoDB/Mongoose, LangGraph with Claude, deployed on Vercel. JavaScript, not TypeScript.
+
+## Architecture
+
+Flow: carrier webhook or QStash schedule → delay rules in code → one `DelayCase` per shipment → QStash job → LangGraph run → Zendesk ticket → approval policy → send gate → outbox → public reply on the ticket.
+
+- **`server/controllers/` is an umbrella folder by the user's choice.** It contains `handlers/`, `services/`, `policies/`, `integrations/` and `agent/`. Do not move these to the top level of `server/`. `routes/` and `middleware/` stay separate from it.
+- **Only `handlers/` touches `req`/`res`.** Handlers call the other subfolders, never the reverse, because QStash jobs and the agent reuse the same logic.
+- **Code decides, Claude investigates and drafts.** Delay detection, approval, recipient choice and the send gate are deterministic code. Agent investigation tools are read-only.
+- **Every customer message passes through the send gate and outbox**, including holding messages, backup templates and follow-ups. Nothing else may post a public Zendesk reply.
+- **Zendesk owns tickets and conversations; MongoDB owns everything else.** There is no `Ticket` model: `DelayCase` stores the Zendesk ticket ID. Zendesk sends the customer emails, so there is no separate email service.
+- **Carrier and Zendesk integrations have fake versions** for local development and tests. Zendesk stays fake until phase 9.
+
+## Constraints that are easy to break
+
+- **No in-process workers, timers or in-memory state on the server.** Vercel functions are short-lived (300s on the free plan). Use QStash for background, delayed and scheduled work, and MongoDB for state.
+- **`server/server.js` is the only entry file.** Vercel also detects `app.js`, `index.js` and their `src/` equivalents, so do not add those.
+- **Signature-checked routes need the raw body.** Register the carrier, Zendesk and QStash routes before `express.json()`.
+- **The client calls `/api/*` on its own domain**, which `client/vercel.json` forwards to the server. This keeps the JWT cookie first-party. Locally, the Vite dev proxy does the same job. All requests go through the shared Axios instance in `client/src/api/` with `baseURL: "/api"`, never a hard-coded server URL.
+- **Tailwind is v4:** use the `@tailwindcss/vite` plugin, `@import "tailwindcss"` and `@theme` in `index.css`. Do not add `tailwind.config.js`, a PostCSS config or `@tailwind` directives from v3 guides.
+- **React Router is pinned to v7:** install `react-router@7`, because a plain install gets v8, which needs Node 22.22 and this machine has 22.19. Import from `react-router`, not `react-router-dom`, so a later move to v8 is easier.
+- **LangGraph reruns a node from its start after `interrupt()`.** Keep side effects out of any node that pauses, or place them after the interrupt.
+- **Retries are normal.** Webhooks and QStash can deliver more than once, so every side effect needs the idempotency key listed in `project-scope.md`.
+- **Ignore Zendesk webhooks caused by the agent's own user**, or updates will loop.
+
+## Claude API settings
+
+- Always pass the model explicitly (`claude-opus-5-6`): `@langchain/anthropic` defaults to an older Sonnet.
+- Opus 5.6 rejects `temperature`, `top_p`, `top_k`, thinking budgets, disabled thinking and forced `tool_choice`. Control depth with `effort`, starting at `medium`.
+- Only append to message history; editing earlier messages can cause a 400.
+- Check `stop_reason` before running tools or saving output. Refusals and cut-off responses go to the backup template or to staff.
+
+## Environment
+
+The project folder is inside OneDrive. If `npm install` is slow or fails on locked files, sync is the likely cause.
