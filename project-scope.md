@@ -23,6 +23,7 @@ Detect when a customer's delivery is delayed, investigate the cause, open a supp
 - n8n or other workflow tools
 - A custom helpdesk: Zendesk holds the tickets and conversations
 - SMS or WhatsApp: email first, other channels later
+- Combining several late parcels into one message for the same customer: may come later
 - Issuing refunds: the agent can only flag them for staff
 
 ## Technology
@@ -44,6 +45,7 @@ Detect when a customer's delivery is delayed, investigate the cause, open a supp
 | Authentication | JWT in an `httpOnly` cookie, with staff roles |
 | Validation | Zod |
 | Hosting | Vercel, two projects (client and server) from one GitHub repo |
+| Automatic checks | GitHub Actions; a push goes live only after they pass |
 | Packages | npm |
 
 ## Architecture
@@ -167,7 +169,7 @@ A message held during quiet hours goes through these checks again before it is s
 | Approval time limit | 1 hour |
 | Quiet hours | 9pm to 8am |
 | Maximum messages per delivery | 3 |
-| High-value order amount | £50 or more (currency: GBP), rising to £150 after the pilot if staff approve nearly all messages unchanged |
+| High-value order amount | £50 or more (currency: GBP), rising to £150 after the pilot if staff approve at least 95% of 100 or more messages unchanged |
 | Parcels that make a shared incident | 5 or more |
 
 ## Idempotency
@@ -191,8 +193,9 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 | Other `/api/*` routes | Staff | JWT cookie and role check (login is public) |
 
 - Each caller has its own secret.
-- Logins last 8 hours. After 10 tries for one email in a 15-minute window, more are refused until the window ends.
-- There is no public sign-up: staff are added with `npm run create-user`.
+- Logins last 8 hours. After 10 tries for one email in a 15-minute window, more are refused until the window ends. This means someone could block a colleague's login for up to 15 minutes; accepted, because it stops password guessing.
+- There is no public sign-up: the first admin is added with `npm run create-user`, and admins manage everyone else.
+- Staff are switched off, not deleted, so past approvals still show who decided.
 - Webhook, carrier and customer text is untrusted input to the agent. Permissions are enforced in code, not in the prompt.
 - The agent's investigation tools are read-only.
 - Agent runs have limits on steps and spend.
@@ -208,6 +211,8 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 | `GET /api/incidents`, `GET /api/incidents/:id` | List and view with affected cases | Staff |
 | `GET /api/settings` | View settings | Staff |
 | `PATCH /api/settings` | Change settings | Admin |
+| `POST /api/orders` | Add a customer, order and parcel; safe to repeat | Admin |
+| `GET /api/users`, `POST /api/users`, `PATCH /api/users/:id` | List and add staff, change role, reset password, switch off | Admin |
 
 Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in phase 10.
 
@@ -220,13 +225,13 @@ Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in 
 | 3 | Models | Schemas, unique indexes, sample data, fake carrier and Zendesk | Sample late parcels exist |
 | 4 | Security | JWT, roles, Zod, three signature checks | Bad requests are rejected |
 | 5 | Core API | Routes and handlers, first test deployment | Endpoints work on a Vercel URL |
-| 6 | Detection | Webhook, schedule, QStash, idempotency, incident grouping | Each late parcel opens one case |
+| 6 | Detection | Webhook, schedule, QStash, idempotency, incident grouping, closing cancelled, returned and back-on-time cases | Each late parcel opens one case, and every case can close |
 | 7 | AI agent | LangGraph, Claude, tools, backup template | It finds the cause and drafts an update |
-| 8 | Safe sending | Approvals, time limit, off switch, outbox, contact rules | One delay gives one message |
-| 9 | Zendesk | Tickets, replies, follow-through, auto-close | The full flow works in a trial account |
-| 10 | Dashboard | Cases, approvals, incidents, settings, cost, success measure | Staff can handle a case fully |
-| 11 | Testing | Duplicates, outages, attacks, about 30 delay cases | The agent meets the quality bar |
-| 12 | Pilot | Paid Vercel plan, real carrier, staff approve everything | Staff trust the results |
+| 8 | Safe sending | Approvals, time limit, off switch, outbox, contact rules, French backup messages, staff alerts when the schedule stops, a job fails or Zendesk is down | One delay gives one message, and staff hear about failures |
+| 9 | Zendesk | Tickets, replies, matching new customer emails to cases, follow-through, auto-close | The full flow works in a trial account |
+| 10 | Dashboard | Login, cases, approvals, incidents, settings, staff (including changing your own password), cost, success measure | Staff can handle a case fully |
+| 11 | Testing | Duplicates, outages, attacks, about 30 delay cases, customer data time limits and deletion | The agent meets the quality bar |
+| 12 | Pilot | Paid Vercel plan, real carrier, orders from the real shop, separate live database with backups, staff approve everything | Staff trust the results |
 | 13 | Automation | Automatic routine updates, switched on gradually; review raising the high-value amount to £150 | Routine updates need no staff action |
 
 ## Constraints
@@ -240,3 +245,6 @@ Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in 
 ## Open decisions
 
 1. Choose the real carrier service before the pilot, such as AfterShip or EasyPost
+2. Choose where real orders come from before the pilot, such as Shopify or WooCommerce. Until then, admins add them through `POST /api/orders`
+3. Confirm the customer data limits in section 7 of the business rules
+4. Have a French speaker check the French backup messages

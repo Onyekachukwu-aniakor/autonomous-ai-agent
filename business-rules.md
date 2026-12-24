@@ -47,9 +47,10 @@ A cause is only clear when a carrier event supports it. Otherwise it is `Unknown
 
 - If staff do not respond within 1 hour **(setting)**, the holding message is sent. The approval stays open.
 - The holding message is off during the pilot.
+- If staff reject a message, they take over the case and the agent sends nothing more on it.
 - The agent never promises or issues a refund.
 - All amounts are in British pounds (GBP).
-- The high-value amount stays at £50 during the pilot. After the pilot, an admin raises it to £150 if staff approved nearly all messages unchanged. It never changes automatically.
+- The high-value amount stays at £50 during the pilot. After the pilot, an admin raises it to £150 if staff approved at least 95% of 100 or more messages unchanged. It never changes automatically.
 
 ## 4. Contacting customers
 
@@ -57,7 +58,7 @@ A cause is only clear when a carrier event supports it. Otherwise it is `Unknown
 - **Quiet hours:** 9pm to 8am **(setting)**, in the customer's time zone. Messages wait until 8am and are checked again before sending.
 - **Limit:** 3 messages per delivery **(setting)**. The final "delivered" message does not count.
 - **Preferences:** if a customer has opted out of updates, the ticket is still created for staff but no message is sent.
-- **Language:** the customer's saved language, or English if there is none.
+- **Language:** the customer's saved language, or English if there is none or no checked translation.
 - **Off switch:** when on, no customer messages are sent. Investigation and private notes continue.
 
 ## 5. Messages
@@ -88,9 +89,42 @@ Used when Claude is unavailable or its draft fails the fact check.
 
 > Hi {firstName}, the carrier has marked your order {orderNumber} as delivered. We're sorry it arrived later than planned. If you don't have it, reply to this email and we'll help.
 
+### French backup templates
+
+A French speaker must check these before the pilot. Other languages use English until a checked translation is added.
+
+**Delay with a new ETA**
+
+> Bonjour {firstName}, votre commande {orderNumber} a pris du retard. Le transporteur prévoit maintenant de la livrer le {newEta}. Nous sommes désolés pour cette attente. Nous suivons la situation et vous préviendrons en cas de changement. Vous pouvez répondre à cet e-mail si vous avez besoin d'aide.
+
+**Delay without an ETA, also used as the holding message**
+
+> Bonjour {firstName}, votre commande {orderNumber} a pris du retard et nous cherchons à en savoir plus. Nous sommes désolés pour cette attente. Nous vous donnerons des nouvelles dès que possible. Vous pouvez répondre à cet e-mail si vous avez besoin d'aide.
+
+**Back on track**
+
+> Bonjour {firstName}, bonne nouvelle : votre commande {orderNumber} est de nouveau en route et devrait arriver le {newEta}. Merci de votre patience.
+
+**Delivered**
+
+> Bonjour {firstName}, le transporteur indique que votre commande {orderNumber} a été livrée. Nous sommes désolés qu'elle soit arrivée plus tard que prévu. Si vous ne l'avez pas reçue, répondez à cet e-mail et nous vous aiderons.
+
 ## 6. Closing a case
 
 - **Delivered:** send the delivered message, solve the Zendesk ticket, and close the case.
 - **Delivered before any message was sent:** close the case without contacting the customer.
-- **Customer replies:** staff take over, and the agent sends nothing more on that case.
+- **Back on time:** if the latest ETA is no longer late, send the back on track message only if the customer was already told about the delay. Then solve the ticket and close the case. A later slip opens a new case.
+- **Cancelled or returned:** close the case and send nothing. If a ticket exists, add a private note and solve it.
+- **Customer replies, or writes a new email about the delay:** staff take over, and the agent sends nothing more on that case. New emails are matched by the customer's address.
 - **Solved by staff in Zendesk:** close the case.
+
+If staff have taken over a case, the agent still closes it when the parcel is delivered, cancelled or returned, but sends no message.
+
+## 7. Customer data
+
+These limits are starting points. The person responsible for data protection must confirm them before the pilot.
+
+- **Closed cases:** 12 months after closing, remove the customer's name, email and message text. Keep the anonymous figures for reporting.
+- **Raw webhook data:** delete after 30 days.
+- **Deletion requests:** an admin can remove one customer's personal data. Their data in Zendesk must be deleted too.
+- **Claude:** send only what the investigation needs, never the customer's email address.

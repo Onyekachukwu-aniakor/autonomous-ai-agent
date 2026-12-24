@@ -8,7 +8,7 @@ import User from '../../models/User.js';
 export const SESSION_MS = 8 * 60 * 60 * 1000; // one working day
 const MAX_ATTEMPTS = 10;
 const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
-const HASH_ROUNDS = 12;
+export const HASH_ROUNDS = 12;
 const JWT_OPTIONS = { issuer: 'delivery-agent', audience: 'staff' };
 
 // The hash of a discarded random value. Compared when the email is unknown, so
@@ -32,7 +32,7 @@ async function countAttempt(email) {
 }
 
 export const createSessionToken = (user) =>
-  jwt.sign({}, env.JWT_SECRET, {
+  jwt.sign({ version: user.sessionVersion }, env.JWT_SECRET, {
     ...JWT_OPTIONS,
     subject: user.id,
     algorithm: 'HS256',
@@ -44,14 +44,14 @@ export async function login({ email, password }) {
 
   const user = await User.findOne({ email }).select('+passwordHash');
   const matches = await bcrypt.compare(password, user?.passwordHash ?? PLACEHOLDER_HASH);
-  if (!user || !matches) throw new AppError(401, 'Email or password is incorrect');
+  if (!user || !matches || !user.active) throw new AppError(401, 'Email or password is incorrect');
 
   await LoginAttempt.deleteOne({ _id: attemptId });
   return { token: createSessionToken(user), user };
 }
 
-// Loads the user each time, so removing someone or changing their role takes
-// effect immediately instead of when their token expires.
+// Loads the user each time, so switching someone off, changing their role or
+// resetting their password takes effect immediately, not when the token expires.
 export async function getUserFromToken(token) {
   if (!token) return null;
   let payload;
@@ -60,15 +60,6 @@ export async function getUserFromToken(token) {
   } catch {
     return null;
   }
-  return User.findById(payload.sub);
-}
-
-export async function createUser({ password, ...details }) {
-  const passwordHash = await bcrypt.hash(password, HASH_ROUNDS);
-  try {
-    return await User.create({ ...details, passwordHash });
-  } catch (error) {
-    if (error.code === 11000) throw new AppError(409, 'A user with this email already exists');
-    throw error;
-  }
+  const user = await User.findById(payload.sub);
+  return user?.active && user.sessionVersion === payload.version ? user : null;
 }

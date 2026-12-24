@@ -2,9 +2,9 @@ import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
-import { createUser } from '../controllers/services/auth.service.js';
+import { createUser } from '../controllers/services/user.service.js';
 import { buildIndexes } from '../models/index.js';
-import { newUserSchema } from '../validators/auth.validator.js';
+import { newUserSchema } from '../validators/user.validator.js';
 
 let hidden = false;
 const output = new Writable({

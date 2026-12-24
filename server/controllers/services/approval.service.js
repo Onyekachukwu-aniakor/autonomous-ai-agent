@@ -1,5 +1,6 @@
 import { AppError } from '../../config/errors.js';
 import Approval from '../../models/Approval.js';
+import DelayCase from '../../models/DelayCase.js';
 import { caseSummary } from './case.service.js';
 import { paginate } from './paginate.js';
 
@@ -33,5 +34,10 @@ export async function decideApproval(id, { decision, editedText }, userId) {
     { returnDocument: 'after', runValidators: true },
   ).lean();
   if (!decided) throw new AppError(409, 'Someone has already decided this approval');
+
+  // After a rejection staff take over, and the agent sends nothing more.
+  if (decision === 'rejected') {
+    await DelayCase.updateOne({ _id: decided.delayCase, status: 'open' }, { stage: 'with_staff' });
+  }
   return decided;
 }

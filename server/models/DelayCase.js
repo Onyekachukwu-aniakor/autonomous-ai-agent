@@ -35,7 +35,14 @@ const delayCaseSchema = new mongoose.Schema(
     closedAt: Date,
     closedReason: {
       type: String,
-      enum: ['delivered', 'delivered_before_contact', 'solved_by_staff'],
+      enum: [
+        'delivered',
+        'delivered_before_contact',
+        'back_on_track',
+        'cancelled',
+        'returned',
+        'solved_by_staff',
+      ],
     },
   },
   { timestamps: true },

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security) and 5 (core API, first deployment) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents and settings. Approval decisions are recorded only; phase 8 makes them resume the agent. The webhook and job routes check signatures, then answer 501 until phases 6 and 9. The client has one status page and no login page yet (phase 10). Empty folders hold a `.gitkeep` until their phase; the policies, agent and most services described below are planned, not built.
+Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security) and 5 (core API, first deployment) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents, settings, orders and users. Approval decisions are recorded, and a rejection hands the case to staff; phase 8 makes them resume the agent. The webhook and job routes check signatures, then answer 501 until phases 6 and 9. The client has one status page and no login page yet (phase 10). Empty folders hold a `.gitkeep` until their phase; the policies, agent and most services described below are planned, not built.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -31,7 +31,7 @@ The server will not start unless every setting in `config/env.js` is valid; `.en
 
 ## Deployment
 
-Two Vercel projects build from this repo, and **every push to `main` deploys both to production**:
+Two Vercel projects build from this repo, and **every push to `main` deploys both to production** once the GitHub Actions checks in `.github/workflows/checks.yml` pass. Vercel matches them by job name (`Server checks`, `Client checks`), so renaming a job blocks deployments until the Vercel checks are changed too:
 
 - `delivery-delay-agent-server` (root `server/`): https://delivery-delay-agent-server.vercel.app
 - `delivery-delay-agent-client` (root `client/`): https://delivery-delay-agent-client.vercel.app
@@ -70,7 +70,8 @@ Flow: carrier webhook or QStash schedule → delay rules in code → one `DelayC
 - **Signature-checked routes** run `rawBody`, a `verify*` check, then `parseVerifiedJson`, in that order. All job routes inherit this from `routes/job.routes.js`.
 - **QStash signs the full URL**, so `SERVER_URL` must match the address it calls. Never build that URL from the Host header.
 - **Throw `AppError(status, message)`** from `config/errors.js` for messages the caller may see. Any other error is logged and hidden.
-- **There is no sign-up route.** Staff are added with `npm run create-user`.
+- **There is no sign-up route.** The first admin comes from `npm run create-user`; admins manage the rest through `/api/users`.
+- **Never delete a user.** Set `active: false`, so approvals keep their history. Raising `sessionVersion` ends a person's existing logins.
 
 ## Constraints that are easy to break
 

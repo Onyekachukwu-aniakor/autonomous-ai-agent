@@ -63,6 +63,10 @@ describe('access', () => {
     ['get', `/incidents/${MISSING}`],
     ['get', '/settings'],
     ['patch', '/settings'],
+    ['post', '/orders'],
+    ['get', '/users'],
+    ['post', '/users'],
+    ['patch', `/users/${MISSING}`],
   ])('%s %s needs a login', async (method, path) => {
     expect((await request(app)[method](`/api${path}`)).status).toBe(401);
   });
@@ -142,6 +146,15 @@ describe('approvals', () => {
 
     const decided = (await agent.get('/approvals?status=approved')).body.items[0];
     expect(decided.decidedBy).toEqual({ _id: agent.user.id, name: 'agent' });
+  });
+
+  it('hands the case to staff after a rejection, but not after an approval', async () => {
+    await decide({ decision: 'rejected' });
+    expect((await DelayCase.findById(cases[0]._id)).stage).toBe('with_staff');
+
+    const other = await Approval.create({ ...approval.toObject(), _id: undefined, delayCase: cases[1]._id });
+    await agent.post(`/approvals/${other._id}/decision`, { decision: 'approved' });
+    expect((await DelayCase.findById(cases[1]._id)).stage).toBe('detected');
   });
 
   it('keeps edited text and the original draft', async () => {

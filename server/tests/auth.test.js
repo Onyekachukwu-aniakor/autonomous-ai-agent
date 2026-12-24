@@ -3,12 +3,12 @@ import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { env } from '../config/env.js';
-import { createUser } from '../controllers/services/auth.service.js';
+import { createUser } from '../controllers/services/user.service.js';
 import { errorHandler } from '../middleware/error.js';
 import { requireRole } from '../middleware/role.js';
 import User from '../models/User.js';
 import app from '../server.js';
-import { newUserSchema } from '../validators/auth.validator.js';
+import { newUserSchema } from '../validators/user.validator.js';
 import { useDatabase } from './helpers/useDatabase.js';
 
 useDatabase();
@@ -19,7 +19,7 @@ const credentials = { email: staff.email, password: staff.password };
 const login = (body) => request(app).post('/api/auth/login').send(body);
 const me = (cookie) => request(app).get('/api/auth/me').set('Cookie', cookie ?? '');
 const sign = (options = {}, secret = env.JWT_SECRET) =>
-  jwt.sign({}, secret, { issuer: 'delivery-agent', audience: 'staff', expiresIn: 60, ...options });
+  jwt.sign({ version: 0 }, secret, { issuer: 'delivery-agent', audience: 'staff', expiresIn: 60, ...options });
 
 let user;
 beforeEach(async () => {

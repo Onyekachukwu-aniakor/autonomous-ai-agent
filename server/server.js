@@ -13,7 +13,9 @@ import caseRoutes from './routes/case.routes.js';
 import healthRoutes from './routes/health.routes.js';
 import incidentRoutes from './routes/incident.routes.js';
 import jobRoutes from './routes/job.routes.js';
+import orderRoutes from './routes/order.routes.js';
 import settingsRoutes from './routes/settings.routes.js';
+import userRoutes from './routes/user.routes.js';
 import webhookRoutes from './routes/webhook.routes.js';
 
 const app = express();
@@ -37,6 +39,8 @@ app.use('/api/cases', staffOnly, caseRoutes);
 app.use('/api/approvals', staffOnly, approvalRoutes);
 app.use('/api/incidents', staffOnly, incidentRoutes);
 app.use('/api/settings', staffOnly, settingsRoutes);
+app.use('/api/orders', staffOnly, orderRoutes);
+app.use('/api/users', staffOnly, userRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
