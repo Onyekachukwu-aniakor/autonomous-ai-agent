@@ -1,4 +1,4 @@
-# Project Scope: Autonomous Delivery Delay Agent
+# Project Scope: AI Delivery Delay Agent
 
 **Status:** phases 1 to 10 are done. Real email works both ways, but goes only to a test address for now.
 

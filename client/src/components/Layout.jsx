@@ -80,9 +80,9 @@ export default function Layout() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto max-w-5xl px-4 py-2 lg:py-4">
-          <div className="flex items-center gap-x-6">
-            <Link to="/" className="py-2 text-lg font-semibold text-brand hover:text-brand-dark">
-              Delivery Agent
+          <div className="flex items-center gap-x-3">
+            <Link to="/" className="py-2 font-semibold sm:text-lg text-brand hover:text-brand-dark">
+              AI Delivery Delay Agent
             </Link>
             <MenuButton ref={menuButton} open={menuOpen} count={waiting} onClick={() => setMenuPage(menuOpen ? null : pageKey)} />
             {user && <div className="ml-auto hidden min-w-0 items-center gap-4 text-sm lg:flex">{account}</div>}
