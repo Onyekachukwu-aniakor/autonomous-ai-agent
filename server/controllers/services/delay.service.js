@@ -147,6 +147,7 @@ export async function checkShipmentPage(after) {
   const settings = await Settings.load();
   const withOpenCase = await DelayCase.distinct('shipment', { status: 'open' });
   const page = await Shipment.find({
+    erasedAt: null,
     ...(after && { _id: { $gt: after } }),
     // Finished parcels matter only while they still have an open case.
     $or: [{ status: { $nin: FINISHED_STATUSES } }, { _id: { $in: withOpenCase } }],

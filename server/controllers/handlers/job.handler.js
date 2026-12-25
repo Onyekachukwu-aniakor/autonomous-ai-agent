@@ -5,6 +5,7 @@ import { continueCases, decideNextStep } from '../services/approval.service.js';
 import { checkShipmentPage } from '../services/delay.service.js';
 import { investigateCase } from '../services/investigation.service.js';
 import { publishTicketUpdate, sendDueMessages } from '../services/outbox.service.js';
+import { removeOldData } from '../services/privacy.service.js';
 import { sendMessage } from '../services/sending.service.js';
 import { queueDueTickets, syncOpenTickets, updateTicket } from '../services/ticket.service.js';
 
@@ -19,6 +20,7 @@ export async function checkShipments(req, res) {
     await continueCases();
     await queueDueTickets();
     await sendDueMessages();
+    await removeOldData();
   }
 
   // Every parcel failing points to an outage, so let QStash try again later.

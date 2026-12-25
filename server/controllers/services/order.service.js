@@ -25,6 +25,10 @@ export async function addOrder({ customer, order, parcel }) {
     throw new AppError(409, 'This tracking number belongs to another order');
   }
 
+  // Otherwise a shop that sends old orders again would bring deleted details back.
+  const known = await Order.findOne({ orderNumber }).populate('customer', 'erasedAt').lean();
+  if (known?.customer?.erasedAt) throw new AppError(409, 'This customer’s data has been deleted');
+
   // Saved preferences win, so a new order cannot undo a customer's opt-out.
   const { value: savedCustomer } = await createOnce(Customer, { email }, customerValues);
   const { value: savedOrder } = await createOnce(Order, { orderNumber }, { ...orderValues, customer: savedCustomer._id });

@@ -258,6 +258,24 @@ describe('approvals', () => {
     expect(await emails()).toEqual([]);
   });
 
+  it('stays open when the same job runs several times at once', async () => {
+    await setSettings({ pilotMode: true });
+    const { id } = await lateCase();
+    await Promise.all(Array.from({ length: 6 }, () => decideNextStep(id)));
+    expect((await load(id)).stage).toBe('awaiting_approval');
+    expect(await Approval.countDocuments({ delayCase: id, status: 'pending' })).toBe(1);
+  });
+
+  it('is asked for again by the 30-minute check if a case waits for one that was withdrawn', async () => {
+    await setSettings({ pilotMode: true });
+    const { id } = await lateCase();
+    await decideNextStep(id);
+    await Approval.updateMany({}, { status: 'withdrawn' });
+    await continueCases();
+    expect((await load(id)).stage).toBe('awaiting_approval');
+    expect(await Approval.countDocuments({ delayCase: id, status: 'pending' })).toBe(1);
+  });
+
   it('finishes an approval that was cut off halfway', async () => {
     const { id } = await lateCase({ totalPence: 9000 });
     await decideNextStep(id);
@@ -334,6 +352,22 @@ describe('failures reach staff', () => {
 
     down.mockRestore();
     expect(await send()).toBe('sent');
+    expect(await Alert.findOne()).toMatchObject({ status: 'resolved' });
+  });
+
+  it('clears the alert when the email went out and only the answer was lost', async () => {
+    const { id } = await lateCase();
+    await decideNextStep(id);
+    const real = FakeEmail.findOneAndUpdate.bind(FakeEmail);
+    vi.spyOn(FakeEmail, 'findOneAndUpdate').mockImplementationOnce(async (...args) => {
+      await real(...args);
+      throw new Error('timeout');
+    });
+    await expect(send()).rejects.toThrow('timeout');
+    expect(await Alert.findOne()).toMatchObject({ type: 'email_down', status: 'open' });
+
+    expect(await send()).toBe('sent');
+    expect(await FakeEmail.countDocuments()).toBe(1);
     expect(await Alert.findOne()).toMatchObject({ status: 'resolved' });
   });
 

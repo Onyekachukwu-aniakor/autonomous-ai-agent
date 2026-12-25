@@ -57,7 +57,7 @@ export default function Results() {
                 ['Contacted us first', data.cases.contactedFirst],
                 ['Closed without being told', data.cases.neverTold],
                 ['Not counted: still waiting', data.cases.waiting],
-                ['Not counted: cancelled or returned', data.cases.notNeeded],
+                ['Not counted: cancelled, returned or data deleted', data.cases.notNeeded],
               ]}
             />
             <Figure

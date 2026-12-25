@@ -15,6 +15,7 @@ const shipmentSchema = new mongoose.Schema(
     etaVersion: { type: Number, default: 0 },
     lastScanAt: Date,
     lastLocation: String,
+    erasedAt: Date, // the customer's data was removed, so it is no longer checked
     events: [
       {
         _id: false,

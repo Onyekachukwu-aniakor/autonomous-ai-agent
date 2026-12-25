@@ -29,8 +29,8 @@ const OUTCOME = {
       { case: { $and: [told, { $or: [{ $not: contacted }, { $lt: ['$firstNotifiedAt', '$customerContactedAt'] }] }] }, then: 'toldFirst' },
       { case: contacted, then: 'contactedFirst' },
       { case: { $eq: ['$status', 'open'] }, then: 'waiting' },
-      // Business rules say to send nothing about these, so they are not counted.
-      { case: { $in: ['$closedReason', ['cancelled', 'returned']] }, then: 'notNeeded' },
+      // Nothing should be sent about these, so they are not counted.
+      { case: { $in: ['$closedReason', ['cancelled', 'returned', 'data_deleted']] }, then: 'notNeeded' },
     ],
     default: 'neverTold',
   },

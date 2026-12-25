@@ -2,7 +2,7 @@
 
 An AI agent that notices when a delivery is late, investigates why, opens a support ticket and updates the customer before they need to complain.
 
-**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data), 4 (security), 5 (core API), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and customer email) and 10 (dashboard) of 13 are done. For now every email goes to one test address, so no real customer is contacted.
+**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data), 4 (security), 5 (core API), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and customer email), 10 (dashboard) and 11 (testing) of 13 are done. For now every email goes to one test address, so no real customer is contacted.
 
 **Built with:** React, Vite, Tailwind CSS, Express, MongoDB, LangGraph, Claude and Resend.
 
@@ -35,6 +35,12 @@ You need Node.js 22 (22.13 or newer), a MongoDB Atlas connection string and an A
 7. Open http://localhost:5173 and log in to see the messages waiting for approval. The Status page shows whether the server and database are connected.
 
 To send real email, add the `RESEND_` settings described in `server/.env.example`, then run `npm run connect-resend` with the server's public address. Set `EMAIL_TEST_TO` first, so that test emails come only to you.
+
+## Check it
+
+Run `npm run lint` and `npm test` in both `server` and `client`. They use pretend data and cost nothing.
+
+`npm run evaluate -- --real report.md`, in `server`, has the real Claude investigate 30 made-up late parcels and marks its work. It costs about $0.60 to $1.20. Use `--pretend` to try it for free.
 
 ## Get an email when something stops
 

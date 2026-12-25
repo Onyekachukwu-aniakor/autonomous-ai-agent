@@ -51,7 +51,7 @@ export default function Case() {
         <span className="rounded-full bg-slate-200 px-3 py-1 text-sm font-medium">{caseState(delayCase)}</span>
       </div>
       <p className="mb-4 text-slate-600">
-        {customer.email}. {customer.acceptsUpdates ? `Language: ${LANGUAGES[customer.language] ?? customer.language}.` : 'This customer has asked for no updates, so the agent does not write to them.'}{' '}
+        {customer.erasedAt ? 'This customer’s personal data has been deleted.' : `${customer.email}. ${customer.acceptsUpdates ? `Language: ${LANGUAGES[customer.language] ?? customer.language}.` : 'This customer has asked for no updates, so the agent does not write to them.'}`}{' '}
         <Link to={`/customers/${customer._id}`} className="text-brand underline">Customer details</Link>
       </p>
 

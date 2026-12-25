@@ -15,13 +15,13 @@ import { customerFilter } from './search.service.js';
 const RECENT = 20;
 
 export async function listCustomers({ page, limit, search }) {
-  return paginate(Customer, search ? await customerFilter(search) : {}, { page, limit, sort: { firstName: 1, lastName: 1, _id: 1 } });
+  return paginate(Customer, { erasedAt: null, ...(search && (await customerFilter(search))) }, { page, limit, sort: { firstName: 1, lastName: 1, _id: 1 } });
 }
 
 export async function getCustomer(id) {
   const newest = (query) => query.sort({ createdAt: -1, _id: -1 }).limit(RECENT).lean();
   const [customer, orders, cases, tickets] = await Promise.all([
-    Customer.findById(id).populate('updatesChangedBy', 'name').lean(),
+    Customer.findById(id).populate(['updatesChangedBy', 'erasedBy'].map((path) => ({ path, select: 'name' }))).lean(),
     newest(Order.find({ customer: id }).select('orderNumber totalPence placedAt')),
     newest(DelayCase.find({ customer: id }).populate(caseSummary)),
     newest(Ticket.find({ customer: id }).select('subject status updatedAt')),
@@ -59,6 +59,7 @@ async function startUpdates(customer) {
 export async function updateCustomer(id, changes, userId) {
   const before = await Customer.findById(id).lean();
   if (!before) throw new AppError(404, 'Customer not found');
+  if (before.erasedAt) throw new AppError(409, 'This customer’s data has been deleted');
 
   const update = { ...changes };
   if ('acceptsUpdates' in changes && changes.acceptsUpdates !== before.acceptsUpdates) {

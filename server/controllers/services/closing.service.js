@@ -17,12 +17,14 @@ export async function takeOver(caseId) {
   return modifiedCount === 1;
 }
 
-// The only place a case is closed. ticketDue asks for the ticket to be finished
-// off, unless staff already did that themselves.
+// Staff solved the ticket themselves, or it is about to be deleted.
+const TICKET_IS_DONE = ['solved_by_staff', 'data_deleted'];
+
+// The only place a case is closed. ticketDue asks for the ticket to be finished off.
 export async function closeCase(caseId, closedReason, now = new Date()) {
   const closed = await DelayCase.findOneAndUpdate(
     { _id: caseId, status: 'open' },
-    { status: 'closed', closedReason, closedAt: now, ...(closedReason !== 'solved_by_staff' && { ticketDue: now }) },
+    { status: 'closed', closedReason, closedAt: now, ...(!TICKET_IS_DONE.includes(closedReason) && { ticketDue: now }) },
     { returnDocument: 'after', runValidators: true },
   ).lean();
   if (!closed) return false;

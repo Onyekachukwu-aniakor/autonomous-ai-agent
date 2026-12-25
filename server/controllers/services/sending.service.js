@@ -2,6 +2,7 @@ import DelayCase from '../../models/DelayCase.js';
 import Outbox from '../../models/Outbox.js';
 import Settings from '../../models/Settings.js';
 import { FINAL_MESSAGES, checkMessage } from '../policies/sendGate.js';
+import { clearAlert } from './alert.service.js';
 import { withCaseLock } from './caseLock.js';
 import { closeCase, withdrawApprovals } from './closing.service.js';
 import { checkShipment } from './delay.service.js';
@@ -49,6 +50,7 @@ async function sendLocked(message) {
   let ticket = await readTicket(delayCase);
   if (ticket && hasComment(ticket, true, message.payload.text, message.payload.english)) {
     await markSent(message, delayCase);
+    if (message.attempts) await clearAlert('email_down'); // only the answer was lost
     return 'sent';
   }
   // Staff or the customer may have acted without the webhook reaching us.

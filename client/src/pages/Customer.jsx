@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { getCustomer, updateCustomer } from '../api/customers.js';
+import { deleteCustomerData, getCustomer, updateCustomer } from '../api/customers.js';
 import CaseRow from '../components/CaseRow.jsx';
 import TicketRow from '../components/TicketRow.jsx';
 import { Button, Card, ErrorText, Field, inputStyle } from '../components/ui.jsx';
+import { useAuth } from '../context/auth.js';
 import { useWaiting } from '../context/waiting.js';
 import { calendarDate, dateTime, fullName, pounds } from '../format.js';
 import { useAction } from '../hooks/useAction.js';
@@ -80,6 +81,50 @@ function DetailsForm({ customer, onSave }) {
   );
 }
 
+// Cannot be undone, so the email address has to be typed first.
+function DeleteData({ customer, onDelete }) {
+  const { busy, error, run } = useAction();
+  const [typed, setTyped] = useState(null); // null until the button is pressed
+  function submit(event) {
+    event.preventDefault();
+    run(onDelete);
+  }
+  return (
+    <Card>
+      <h2 className="font-semibold">Delete personal data</h2>
+      <p className="text-slate-600">
+        For a customer who asks for it. This removes their name, email, tickets and messages for good, and closes their open cases. Order numbers, amounts and results stay for your records.
+      </p>
+      {typed === null ? (
+        <Button look="danger" className="mt-4" onClick={() => setTyped('')}>Delete personal data</Button>
+      ) : (
+        <form onSubmit={submit} className="mt-4">
+          <Field label={`Type ${customer.email} to confirm`} value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" />
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button type="submit" look="danger" disabled={busy || typed.trim().toLowerCase() !== customer.email}>{busy ? 'Deleting…' : 'Delete for good'}</Button>
+            <Button look="plain" disabled={busy} onClick={() => setTyped(null)}>Cancel</Button>
+          </div>
+        </form>
+      )}
+      <ErrorText>{error}</ErrorText>
+    </Card>
+  );
+}
+
+function Deleted({ customer: { erasedAt, erasedBy, erasedEmailIds } }) {
+  return (
+    <Card>
+      <p>This customer’s personal data was removed on {dateTime(erasedAt)}{erasedBy ? ` by ${erasedBy.name}` : ', because it was over 12 months old'}.</p>
+      {erasedBy && erasedEmailIds?.length > 0 && (
+        <>
+          <p className="mt-3">Resend deletes its own copies within 30 days. If the customer wants them gone sooner, ask Resend’s support team for a legal erasure and give them these email IDs:</p>
+          <ul className="mt-2 text-sm text-slate-600">{erasedEmailIds.map((id) => <li key={id}>{id}</li>)}</ul>
+        </>
+      )}
+    </Card>
+  );
+}
+
 const Rows = ({ title, empty, items, children }) => (
   <>
     <h2 className="mt-8 mb-3 text-lg font-semibold">{title}</h2>
@@ -92,9 +137,14 @@ export default function Customer() {
   const load = useCallback(() => getCustomer(id), [id]);
   const { data, error, setData } = useLoad(load);
   const waiting = useWaiting();
+  const { user } = useAuth();
   async function save(changes) {
     setData(await updateCustomer(id, changes));
     waiting.reload(); // stopping updates can withdraw approvals
+  }
+  async function deleteData() {
+    setData(await deleteCustomerData(id));
+    waiting.reload();
   }
 
   if (!data) return error ? <ErrorText>{error}</ErrorText> : <p>Loading…</p>;
@@ -105,8 +155,15 @@ export default function Customer() {
       <ErrorText>{error}</ErrorText>
       <h1 className="my-4 text-xl font-semibold break-words">{fullName(customer)}</h1>
       <div className="space-y-4">
-        <Updates customer={customer} onSave={save} />
-        <DetailsForm key={id} customer={customer} onSave={save} />
+        {customer.erasedAt ? (
+          <Deleted customer={customer} />
+        ) : (
+          <>
+            <Updates customer={customer} onSave={save} />
+            <DetailsForm key={id} customer={customer} onSave={save} />
+            {user.role === 'admin' && <DeleteData customer={customer} onDelete={deleteData} />}
+          </>
+        )}
       </div>
       <Rows title="Late deliveries" empty="None." items={cases}>{(item) => <CaseRow key={item._id} delayCase={item} />}</Rows>
       <Rows title="Tickets" empty="None." items={tickets}>{(ticket) => <TicketRow key={ticket._id} ticket={ticket} />}</Rows>

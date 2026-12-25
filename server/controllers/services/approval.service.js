@@ -65,6 +65,8 @@ async function openApproval(delayCase, message, reasons, settings) {
     if (error.code !== 11000) throw error; // already asked, for example before a crash
   }
   if (!(await moveCase(delayCase, { stage: 'awaiting_approval' }))) {
+    // The same job running twice: the other one moved the case, so its approval stands.
+    if (await DelayCase.exists({ _id, status: 'open', stage: 'awaiting_approval', factsKey })) return 'awaiting_approval';
     await Approval.updateMany({ delayCase: _id, status: 'pending', factsKey }, { status: 'withdrawn' });
     return 'changed';
   }
@@ -165,6 +167,10 @@ export async function continueCases() {
       const approval = await Approval.findOne({ delayCase: delayCase._id, factsKey: delayCase.factsKey }).sort({ createdAt: -1, _id: -1 }).lean();
       if (approval?.status === 'approved') await releaseApproved(approval, delayCase);
       if (approval?.status === 'rejected') await handToStaff(delayCase);
+      // Nobody can answer a withdrawn approval, so ask again.
+      if ((!approval || approval.status === 'withdrawn') && (await moveCase(delayCase, { stage: 'investigated' }))) {
+        await decideNextStep(delayCase._id);
+      }
     } catch (error) {
       console.error(`Continuing case ${delayCase._id} failed:`, error);
     }

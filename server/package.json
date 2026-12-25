@@ -18,6 +18,7 @@
     "connect-resend": "node scripts/connectResend.js",
     "connect-zendesk": "node scripts/connectZendesk.js",
     "schedule": "node scripts/setupSchedule.js",
+    "evaluate": "node scripts/evaluate.js",
     "test": "vitest run",
     "lint": "eslint ."
   },

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and email) and 10 (dashboard) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, customers, incidents, tickets, settings, metrics, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. Resend's webhook brings customers' emails, which hand cases to staff. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Email is real, but `EMAIL_TEST_TO` sends all of it to one test address, so no real customer is contacted until that is removed. The client has pages for approvals, tickets, cases, customers, incidents, results, settings, staff, status and your own account.
+Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and email), 10 (dashboard) and 11 (testing) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, customers, incidents, tickets, settings, metrics, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. Resend's webhook brings customers' emails, which hand cases to staff. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Email is real, but `EMAIL_TEST_TO` sends all of it to one test address, so no real customer is contacted until that is removed. The client has pages for approvals, tickets, cases, customers, incidents, results, settings, staff, status and your own account.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -19,7 +19,8 @@ Read both before starting a phase.
 |---|---|---|
 | Run locally | `npm run dev` (port 5050) | `npm run dev` (port 5173) |
 | Lint | `npm run lint` | `npm run lint` |
-| Test | `npm test` | none yet |
+| Test | `npm test` | `npm test` |
+| Mark the agent's work | `npm run evaluate -- --pretend` (free) or `--real report.md` (**costs money, ask the user first**) | - |
 | Build | not needed | `npm run build` |
 | Load sample data | `npm run seed` (writes to the database in `.env`) | - |
 | Run the parcel check now | `npm run check-now` (uses the server in `SERVER_URL`) | - |
@@ -75,6 +76,7 @@ Graph (`controllers/agent/graph.js`): `load_case` → `investigate` ↔ `use_too
 - **`factsKey` on the case identifies what a run is based on** (ETA version, delay reason, problem event). If it changes, a result in progress is dropped and an investigated case goes back to `detected`. Add anything else that should trigger a new look to `makeFactsKey()`.
 - **Claude never sees names, emails, order numbers or tracking numbers.** It writes `{firstName}`, `{orderNumber}` and `{newEta}`, and code fills them in. That is also why `factCheck.js` can reject any digit in a draft.
 - **Tools take no input**, so Claude can only read the case being investigated.
+- **`factCheck.js` also rejects drafts about payments, bank or card details, passwords or phone calls**, in case text planted in a carrier note fools Claude.
 - **`confirmCause()` has the last word on the cause:** no supporting carrier event, or carrier wording that disagrees, means `unknown`.
 - **A shared incident is investigated once,** through its oldest waiting case. The others are queued when that finishes and reuse `incident.summary`.
 - **The graph ends when the draft is saved; approval does not pause it.** Waiting for staff is a stage on the case, so nothing has to be resumed.
@@ -121,7 +123,20 @@ Stages: `investigated` → (`awaiting_approval`) → `ready_to_send` → `notifi
 - **`updateCustomer()` in `customer.service.js`** also withdraws approvals when updates are stopped, decides the next step again when they start, and puts a new email address on the customer's tickets, because tickets keep their own copy.
 - **Success measure (`metrics.service.js`):** each case is put in one group by comparing `firstNotifiedAt` with `customerContactedAt`. A staff reply counts as telling the customer. Open cases with neither, and cancelled or returned parcels, are left out of the percentage.
 - **Changing your own password ends your other logins** and gives this one a new cookie. A wrong current password answers 400, because the client treats 401 as logged out.
-- There are no client tests yet. To try pages without the real database, start the server with `mongodb-memory-server` and empty `RESEND_` settings.
+- **Client tests** open the whole app with `open()` from `tests/server.jsx`, which stands in for the server. To try pages without the real database, start the server with `mongodb-memory-server` and empty `RESEND_` settings.
+
+## Customer data
+
+- **`privacy.service.js` is the only place personal data is removed**, by an admin's request (`eraseCustomer()`) or after 12 months (`removeOldData()`, part of the 30-minute check). `business-rules.md` section 7 says what goes and what stays.
+- **When you store a new piece of personal data or message text, remove it there too.** `privacy.test.js` searches the whole database for what should be gone.
+- **The customer record is changed last**, so a removal that was cut off can be repeated. Cases closed this way have the reason `data_deleted` and are left out of the results.
+- **Resend has no way to delete one email.** It deletes everything after 30 days; `erasedEmailIds` is what its support team needs to do it sooner.
+
+## Testing the whole system
+
+- **`storm.test.js`** delivers everything several times, in any order, while database, Claude and queue calls fail at random. Each customer must still get each email once. The order of events differs between runs, so treat an occasional failure as a real fault and look for its cause.
+- **`attacks.test.js`** reads every route from the code, so a new route without a login check fails it.
+- **`scripts/evaluate.js`** gives the real agent the late parcels in `evaluation/cases.js`, in a temporary database. The quality bar is in `project-scope.md`. Run it after changing the prompts, model, tools or fact check.
 
 ## Alerts
 

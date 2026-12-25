@@ -14,6 +14,13 @@ const FORBIDDEN = [
   ['a link or email address', /https?:|www\.|@/iu],
 ];
 
+// A draft never needs these. They would mean that text planted in a carrier's note
+// had talked Claude into a scam. Staff may still write them.
+const SCAM = [
+  ['money or private details', /\b(pay(ing|ments?)?|paid|fees?|charges?|bank\w*|cards?|passwords?|passcodes?|pin|security code|account (number|details)|cartes?|mots? de passe|paiements?|payer|frais|virement)\b/iu],
+  ['a phone call or text message', /\b(phone|telephone|call (us|me|this|the|now)|text (us|me)|whatsapp|téléphon\w*|appele[rz])\b/iu],
+];
+
 // "May" is left out because it is also an ordinary word.
 const ENGLISH_TIMES =
   /\b((mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|june|july|august|september|october|november|december|today|tonight|tomorrow|yesterday|(next|this) week(end)?|(within|in) (a|an|one|two|three|four|five|a few|a couple of|several|the next)( few| couple of)? (hours?|days?|weeks?))\b/i;
@@ -45,7 +52,7 @@ export function checkDraft({ text, english, language, hasNewEta, cause }) {
     if (placeholders(version) !== expected) add(`must use each of these once and no others: ${expected}`);
     if (/\p{N}/u.test(version)) add('contains a digit');
     if (words(version).length > MAX_WORDS) add('is too long');
-    for (const [what, pattern] of FORBIDDEN) if (pattern.test(version)) add(`mentions ${what}`);
+    for (const [what, pattern] of [...FORBIDDEN, ...SCAM]) if (pattern.test(version)) add(`mentions ${what}`);
   }
 
   if (language !== 'en' && mentionsDateName(text, language)) problems.push('The message names a day or month');

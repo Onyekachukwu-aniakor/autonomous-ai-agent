@@ -24,6 +24,11 @@ const customerSchema = new mongoose.Schema(
     // Who last changed that for the customer, and when.
     updatesChangedAt: Date,
     updatesChangedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    // Set when their personal data was removed: on request by an admin, or by the
+    // time limit if erasedBy is empty. The record stays, so the figures still add up.
+    erasedAt: Date,
+    erasedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    erasedEmailIds: { type: [String], default: undefined }, // Resend's IDs, for its support team
   },
   { timestamps: true },
 );

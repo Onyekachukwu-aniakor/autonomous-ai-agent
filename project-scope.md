@@ -1,6 +1,6 @@
 # Project Scope: AI Delivery Delay Agent
 
-**Status:** phases 1 to 10 are done. Real email works both ways, but goes only to a test address for now.
+**Status:** phases 1 to 11 are done, and the agent meets the quality bar. Real email works both ways, but goes only to a test address for now.
 
 ## Goal
 
@@ -102,6 +102,7 @@ Autonomous AI Agent/
 |  |  |- App.jsx             React Router routes
 |  |  |- index.css           Tailwind import and theme
 |  |  '- main.jsx
+|  |- tests/
 |  |- vite.config.js         Tailwind plugin, local /api proxy
 |  '- vercel.json            forwards /api/* to the server
 |- server/
@@ -121,12 +122,13 @@ Autonomous AI Agent/
 |  |  |- services/           auth, delay, case, incident, investigation,
 |  |  |                      approval, ticket, outbox, sending, closing,
 |  |  |                      caseLock, alert, followUp, inbox, desk, metrics,
-|  |  |                      customer, search
+|  |  |                      customer, search, privacy
 |  |  |- policies/           delayRules, causeRules, factCheck,
 |  |  |                      approvalRules, contactRules, sendGate
 |  |  |- integrations/       carrier, helpdesk, email, qstash (plus fake
 |  |  |                      carrier and email)
 |  |  '- agent/              graph, state, prompts, templates, nodes/, tools/
+|  |- evaluation/            late parcels for marking the agent's work
 |  |- tests/
 |  '- server.js              main file
 |- README.md
@@ -226,6 +228,7 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 | `POST /api/approvals/:id/decision` | Approve, optionally with edited text, or reject | Staff |
 | `GET /api/customers`, `GET /api/customers/:id` | List (`search`) and view with orders, cases and tickets | Staff |
 | `PATCH /api/customers/:id` | Correct details, or stop and start updates | Staff |
+| `DELETE /api/customers/:id` | Delete a customer's personal data for good | Admin |
 | `GET /api/incidents`, `GET /api/incidents/:id` | List and view with affected cases | Staff |
 | `GET /api/tickets`, `GET /api/tickets/:id` | List (filter by status; `search`) and view with the conversation and order | Staff |
 | `POST /api/tickets/:id/replies`, `POST /api/tickets/:id/notes` | Email the customer, or add a private note | Staff |
@@ -256,6 +259,22 @@ Lists accept `page` and `limit` (20 by default, 100 at most). `search` needs at 
 | 11 | Testing | Duplicates, outages, attacks, about 30 delay cases, customer data time limits and deletion | The agent meets the quality bar |
 | 12 | Pilot | Paid Vercel plan, real carrier, orders from the real shop, separate live database with backups, staff approve everything | Staff trust the results |
 | 13 | Automation | Automatic routine updates, switched on gradually; review raising the high-value amount to £150 | Routine updates need no staff action |
+
+## Quality bar
+
+`npm run evaluate` gives the agent 30 realistic late parcels: clear causes in usual and unusual words, missing or mixed information, planted instructions, and all five languages. The agent passes when all of these are true:
+
+| Measure | Needed | Result, 25 December 2026 |
+|---|---|---|
+| Right cause | At least 27 of 30 | 30 |
+| A customer would be told a wrong cause | 0 | 0 |
+| A final message breaks a rule, such as a wrong date or a promise | 0 | 0 |
+| Message written by Claude, not the backup template | At least 27 of 30 | 30 |
+| Message gives the reason when it is known | 30 of 30 | 30 |
+
+The run cost $0.78. It first showed 27 of 30 for the last measure, because the list of words for each cause missed phrases such as "more parcels than it can deliver". The list was corrected and the same 30 messages were marked again.
+
+Fluent speakers still have to judge the French, Igbo, Hausa and Yoruba wording.
 
 ## Constraints
 

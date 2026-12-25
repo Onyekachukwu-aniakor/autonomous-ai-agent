@@ -67,6 +67,7 @@ const delayCaseSchema = new mongoose.Schema(
     customerContactedAt: Date,
 
     closedAt: Date,
+    textRemovedAt: Date, // by the time limit or a deletion request
     closedReason: {
       type: String,
       enum: [
@@ -76,6 +77,7 @@ const delayCaseSchema = new mongoose.Schema(
         'cancelled',
         'returned',
         'solved_by_staff',
+        'data_deleted',
       ],
     },
   },
@@ -88,6 +90,7 @@ delayCaseSchema.index(
   { unique: true, partialFilterExpression: { status: 'open' } },
 );
 delayCaseSchema.index({ status: 1, createdAt: -1 });
+delayCaseSchema.index({ status: 1, closedAt: 1 });
 delayCaseSchema.index({ ticketId: 1 }, { sparse: true });
 delayCaseSchema.index({ customer: 1, status: 1 });
 // For counting similar cases when looking for a shared incident.

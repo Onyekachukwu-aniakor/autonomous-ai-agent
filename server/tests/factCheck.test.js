@@ -30,6 +30,8 @@ describe('draft fact check', () => {
     ['a repeated placeholder', `${GOOD} {newEta}`],
     ['no greeting name', GOOD.replace('{firstName}', 'there')],
     ['another cause', `${GOOD} Customs also checked it.`],
+    ['a busy carrier, in other words', `${GOOD} The carrier has more parcels than it can deliver.`],
+    ['a missed delivery, in other words', `${GOOD} The driver tried to bring you your parcel.`],
     ['too many words', `${GOOD} ${'very '.repeat(150)}`],
   ])('rejects %s', (name, text) => {
     expect(check(text)).not.toEqual([]);

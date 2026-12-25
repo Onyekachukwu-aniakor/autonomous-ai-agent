@@ -39,6 +39,7 @@ export const CLOSED = {
   cancelled: 'Cancelled',
   returned: 'Returned',
   solved_by_staff: 'Solved by staff',
+  data_deleted: 'Customer data deleted',
 };
 
 export const MESSAGES = {

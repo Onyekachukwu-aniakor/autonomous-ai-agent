@@ -57,6 +57,7 @@ Rules, checked by our system before anything is used:
 - No digits, dates, weekdays, months or lengths of time. {newEta} is the only date.
 - State no cause other than the one given. If none is given, say only that we are looking into it. Do not say that we do not know the reason, because staff may know more than you are told.
 - Never mention refunds, compensation, discounts or guarantees.
+- Never mention payments, fees, bank or card details, passwords or phone calls.
 - Never assume the customer's gender. Where a language marks it, use the polite or plural form of "you".
 - Do not blame anyone, and do not mention internal notes or other customers.
 - No links or email addresses.`;

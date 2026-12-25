@@ -19,9 +19,9 @@ export const CLEAR_CAUSES = ['weather', 'carrier_backlog', 'customs_hold', 'fail
 // Everyday words that would tell a customer about each cause.
 export const CAUSE_WORDS = {
   weather: /\b(weather|snow\w*|storms?|flood\w*|ice|icy|winds?)\b/i,
-  carrier_backlog: /\b(backlogs?|(high|large|unusual) (parcel )?(volumes?|numbers?)|staff shortages?|short-staffed|busy|busier)\b/i,
+  carrier_backlog: /\b(backlogs?|(high|large|unusual) (parcel )?(volumes?|numbers?)|more parcels than|staff shortages?|short-staffed|busy|busier)\b/i,
   customs_hold: /\b(customs|border)\b/i,
-  failed_attempt: /\b(attempt\w*|tried to deliver|nobody|no one)\b/i,
+  failed_attempt: /\b(attempt\w*|tried to (deliver|bring|drop)|nobody|no one)\b/i,
   address_problem: /\b((incomplete|incorrect|wrong|missing|full|check|confirm)( \w+){0,3} address|address (is|was|looks|appears|seems|needs|details))\b/i,
   lost_or_damaged: /\b(lost|damaged?|broken)\b/i,
 };
