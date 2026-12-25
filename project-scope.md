@@ -1,6 +1,6 @@
 # Project Scope: Autonomous Delivery Delay Agent
 
-**Status:** phases 1 to 8 are done. Phase 9 is built and works with fake email; it still needs testing with a real Resend account. The login and ticket pages of phase 10 are done too.
+**Status:** phases 1 to 9 are done. Real email works both ways, but goes only to a test address for now. The login and ticket pages of phase 10 are done too.
 
 ## Goal
 
@@ -255,7 +255,7 @@ Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in 
 
 - **Node.js:** 22.13 or newer (developed on 22.19). React Router stays on v7 because v8 needs Node 22.22.
 - **Vercel:** functions stop after 300 seconds on the free plan and 800 on Pro. There is no always-on worker, so QStash calls the server and agent runs must be able to resume.
-- **Resend:** the free plan allows 100 emails a day and 3,000 a month, sent and received together. The sending domain is verified. Receiving still has to be tested, on the free `resend.app` address or a subdomain. Emails are only pretend until its settings are added.
+- **Resend:** the free plan allows 100 emails a day and 3,000 a month, sent and received together. The sending domain is verified. Replies come to the free `resend.app` address. Before the pilot, move them to a subdomain of the sending domain, because the first emails went to spam, and use an account not shared with other projects.
 - **Lost replies:** Resend tries a failed webhook again for about 27 hours. A reply is missed only if the server is down for longer, and it can still be sent again from Resend's website.
 - **Spam:** Resend gives no spam score, so spam to the reply domain can become tickets. Only automatic emails are ignored.
 - **Claude:** API usage is billed separately from a claude.ai subscription. Opus 5.6 requires 30-day data retention, so avoid sending customer data the agent does not need.

@@ -2,7 +2,7 @@
 
 An AI agent that notices when a delivery is late, investigates why, opens a support ticket and updates the customer before they need to complain.
 
-**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data), 4 (security), 5 (core API), 6 (detection), 7 (AI agent) and 8 (safe sending) of 13 are done. Phase 9 (tickets and customer email) is built and waiting to be tested with a real Resend account. Until then emails are only saved, so no real customer is contacted.
+**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data), 4 (security), 5 (core API), 6 (detection), 7 (AI agent), 8 (safe sending) and 9 (tickets and customer email) of 13 are done. For now every email goes to one test address, so no real customer is contacted.
 
 **Built with:** React, Vite, Tailwind CSS, Express, MongoDB, LangGraph, Claude and Resend.
 
