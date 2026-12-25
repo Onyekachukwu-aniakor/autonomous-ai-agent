@@ -7,7 +7,7 @@ export default function CaseRow({ delayCase }) {
   return (
     <li>
       <Link to={`/cases/${_id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-slate-50">
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1 basis-full sm:basis-0">
           <span className="block truncate font-medium">{order.orderNumber}, {fullName(customer)}</span>
           <span className="block text-sm text-slate-600">Promised {calendarDate(shipment.promisedDate)}. Now expected: {shipment.etaDate ? calendarDate(shipment.etaDate) : 'no date yet'}</span>
         </span>

@@ -154,6 +154,7 @@ Stages: `investigated` → (`awaiting_approval`) → `ready_to_send` → `notifi
 - **`server/server.js` is the only entry file.** Vercel also detects `app.js`, `index.js` and their `src/` equivalents, so do not add those.
 - **Signature-checked routes need the raw body.** Keep the webhook and QStash routes above `express.json()` in `server.js`.
 - **The client calls `/api/*` on its own domain**, which `client/vercel.json` forwards to the server. This keeps the JWT cookie first-party. Locally, the Vite dev proxy does the same job. All requests go through the shared Axios instance in `client/src/api/` with `baseURL: "/api"`, never a hard-coded server URL.
+- **Every page must work from 320 px wide.** Below Tailwind's `lg` (1024 px) all menu links, the account link and "Log out" sit behind the Menu button in `Layout.jsx`. Going to any page closes it. List rows stack below `sm`, and `main` wraps long text.
 - **Tailwind is v4:** use the `@tailwindcss/vite` plugin, `@import "tailwindcss"` and `@theme` in `index.css`. Do not add `tailwind.config.js`, a PostCSS config or `@tailwind` directives from v3 guides.
 - **React Router is pinned to v7:** install `react-router@7`, because a plain install gets v8, which needs Node 22.22 and this machine has 22.19. Import from `react-router`, not `react-router-dom`, so a later move to v8 is easier.
 - **LangGraph reruns a node from its start after `interrupt()`.** Keep side effects out of any node that pauses, or place them after the interrupt.

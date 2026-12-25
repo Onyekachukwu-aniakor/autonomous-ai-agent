@@ -19,7 +19,7 @@ export default function Incidents() {
         {({ _id, location, cause, carrier, createdAt }) => (
           <li key={_id}>
             <Link to={`/incidents/${_id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-slate-50">
-              <span className="flex-1 font-medium">{CAUSES[cause]} in {location}</span>
+              <span className="flex-1 basis-full font-medium sm:basis-0">{CAUSES[cause]} in {location}</span>
               <span className="text-sm text-slate-600">{carrier}, found {dateTime(createdAt)}</span>
             </Link>
           </li>

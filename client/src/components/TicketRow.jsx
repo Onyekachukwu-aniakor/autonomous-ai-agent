@@ -6,7 +6,7 @@ export default function TicketRow({ ticket }) {
   return (
     <li>
       <Link to={`/tickets/${ticket._id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-slate-50">
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1 basis-full sm:basis-0">
           <span className="block truncate font-medium">{ticket.subject}</span>
           {ticket.requester && <span className="block truncate text-sm text-slate-600">{ticket.requester.name}</span>}
         </span>
