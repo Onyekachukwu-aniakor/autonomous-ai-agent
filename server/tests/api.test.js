@@ -63,12 +63,15 @@ describe('access', () => {
   it.each([
     ['get', '/cases'],
     ['get', `/cases/${MISSING}`],
+    ['post', `/cases/${MISSING}/take-over`],
     ['get', '/approvals'],
     ['post', `/approvals/${MISSING}/decision`],
     ['get', '/alerts'],
     ['post', `/alerts/${MISSING}/resolve`],
     ['get', '/incidents'],
     ['get', `/incidents/${MISSING}`],
+    ['get', '/metrics'],
+    ['get', '/metrics/waiting'],
     ['get', '/settings'],
     ['patch', '/settings'],
     ['post', '/orders'],
@@ -125,6 +128,23 @@ describe('cases', () => {
     expect(body.case.customer.email).toMatch(/@example\.com$/);
     expect(body.case.shipment.events.length).toBeGreaterThan(0);
     expect([body.approvals.length, body.runs.length, body.actions.length]).toEqual([1, 1, 1]);
+  });
+});
+
+describe('taking over a case', () => {
+  const takeOver = (id) => agent.post(`/cases/${id}/take-over`);
+
+  it('stops the agent and withdraws its waiting message', async () => {
+    const { status, body } = await takeOver(cases[0]._id);
+    expect(status).toBe(200);
+    expect(body.case.stage).toBe('with_staff');
+    expect(body.approvals[0].status).toBe('withdrawn');
+    expect((await takeOver(cases[0]._id)).status).toBe(200);
+  });
+
+  it('is refused for a closed or unknown case', async () => {
+    expect((await takeOver(cases[2]._id)).status).toBe(409);
+    expect((await takeOver(MISSING)).status).toBe(404);
   });
 });
 

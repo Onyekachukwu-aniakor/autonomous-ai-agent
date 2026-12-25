@@ -3,7 +3,7 @@ import { email } from './common.js';
 
 const name = z.string().trim().min(1, 'Enter a name').max(100);
 const role = z.enum(['admin', 'agent']);
-const password = z
+export const password = z
   .string()
   .min(12, 'Use at least 12 characters')
   // bcrypt ignores everything after 72 bytes.

@@ -22,7 +22,7 @@ export function listApprovals({ page, limit, status }) {
     limit,
     sort: { createdAt: 1, _id: 1 },
     populate: [
-      { path: 'delayCase', select: 'stage delayReason cause investigation customer order shipment', populate: caseSummary },
+      { path: 'delayCase', select: 'status stage ticketId ticketSystem delayReason cause investigation customer order shipment', populate: caseSummary },
       { path: 'decidedBy', select: 'name' },
     ],
   });

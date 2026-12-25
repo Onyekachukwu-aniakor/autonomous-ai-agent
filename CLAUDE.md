@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent), 8 (safe sending) and 9 (tickets and email) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents, tickets, settings, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. Resend's webhook brings customers' emails, which hand cases to staff. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Email is real, but `EMAIL_TEST_TO` sends all of it to one test address, so no real customer is contacted until that is removed. The client has login, ticket and status pages; approvals and the rest come in phase 10.
+Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and email) and 10 (dashboard) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents, tickets, settings, metrics, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. Resend's webhook brings customers' emails, which hand cases to staff. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Email is real, but `EMAIL_TEST_TO` sends all of it to one test address, so no real customer is contacted until that is removed. The client has pages for approvals, tickets, cases, incidents, results, settings, staff, status and your own account.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -111,6 +111,15 @@ Stages: `investigated` → (`awaiting_approval`) → `ready_to_send` → `notifi
 - **Resend's free plan** allows 100 emails a day and 3,000 a month, sent and received together, and one webhook. Sending, replies, repeats and the lookup were tried with a real account; bounces and spam complaints were not. The account is shared with another project of the user's.
 - The case closes before its ticket is solved. That is how a ticket solved by staff is told apart from one solved by the agent.
 - **Zendesk is an unused alternative** (`integrations/helpdesk/zendesk.js`, `connect-zendesk`, `/api/webhooks/zendesk`). It takes over from our own desk if `ZENDESK_SUBDOMAIN` is set, but was never tried with a real account, and the ticket pages do not show its tickets.
+
+## Dashboard
+
+- **`useList()` keeps a list's filters and page in the address**, and `useLoad()` refreshes every 30 seconds. Call its `reload()`, and `useWaiting().reload()` for the menu counts, after changing something.
+- **`labels.js` turns server codes into words.** Add a label there when adding a code to `models/constants.js`.
+- **The settings form sends only the boxes that were changed**, so two admins do not undo each other.
+- **Success measure (`metrics.service.js`):** each case is put in one group by comparing `firstNotifiedAt` with `customerContactedAt`. A staff reply counts as telling the customer. Open cases with neither, and cancelled or returned parcels, are left out of the percentage.
+- **Changing your own password ends your other logins** and gives this one a new cookie. A wrong current password answers 400, because the client treats 401 as logged out.
+- There are no client tests yet. To try pages without the real database, start the server with `mongodb-memory-server` and empty `RESEND_` settings.
 
 ## Alerts
 

@@ -12,7 +12,7 @@ export default function Login() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  if (user) return <Navigate to={state?.from ?? '/tickets'} replace />;
+  if (user) return <Navigate to={state?.from ?? '/'} replace />;
 
   async function submit(event) {
     event.preventDefault();

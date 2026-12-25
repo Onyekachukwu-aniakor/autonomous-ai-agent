@@ -478,7 +478,7 @@ describe('staff in the dashboard', () => {
     const { id, ticketId } = await toldCase();
     const { get } = await staff();
     const list = (await get('?status=pending')).body;
-    expect(list).toMatchObject({ total: 1, waiting: 0, emailMode: 'fake', items: [{ _id: ticketId, subject: 'Your order O1' }] });
+    expect(list).toMatchObject({ total: 1, waiting: 0, items: [{ _id: ticketId, subject: 'Your order O1' }] });
     const { body } = await get(`/${ticketId}`);
     expect(body).toMatchObject({ case: { _id: id, stage: 'notified', order: { orderNumber: 'O1' } }, ticket: { comments: [{ public: false }, { public: true, email: { status: 'sent' } }] } });
     expect(JSON.stringify([list, body])).not.toMatch(/replyKey|"key"|messageId|requestId/);
@@ -498,7 +498,7 @@ describe('staff in the dashboard', () => {
     await post(`/${ticketId}/replies`, reply);
 
     expect(await emails()).toEqual(['I am on it.']);
-    expect((await load(id)).stage).toBe('with_staff');
+    expect(await load(id)).toMatchObject({ stage: 'with_staff', firstNotifiedAt: expect.any(Date) });
     expect((await Approval.findOne()).status).toBe('withdrawn');
     const { comments } = await Ticket.findById(ticketId).populate('comments.staff');
     expect(comments.at(-1)).toMatchObject({ author: 'staff', staff: { name: 'Sam' }, email: { status: 'sent' } });

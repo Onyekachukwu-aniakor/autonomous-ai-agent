@@ -12,10 +12,17 @@ const cookieOptions = {
 
 const publicUser = ({ _id, name, email, role }) => ({ _id, name, email, role });
 
-export async function login(req, res) {
-  const { token, user } = await authService.login(req.valid.body);
+function startSession(res, { token, user }) {
   res.cookie(SESSION_COOKIE, token, { ...cookieOptions, maxAge: authService.SESSION_MS });
   res.json({ user: publicUser(user) });
+}
+
+export async function login(req, res) {
+  startSession(res, await authService.login(req.valid.body));
+}
+
+export async function changePassword(req, res) {
+  startSession(res, await authService.changePassword(req.user, req.valid.body));
 }
 
 export function logout(req, res) {

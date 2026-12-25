@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getHealth } from '../api/health.js';
+import Problems from '../components/Problems.jsx';
+import { useAuth } from '../context/auth.js';
 
 function StatusRow({ label, state }) {
   const styles = {
@@ -18,6 +20,7 @@ function StatusRow({ label, state }) {
 }
 
 export default function Status() {
+  const { user } = useAuth();
   const [status, setStatus] = useState({ server: 'Checking…', database: 'Checking…' });
 
   useEffect(() => {
@@ -39,12 +42,15 @@ export default function Status() {
   }, []);
 
   return (
-    <section className="max-w-md rounded-lg border border-slate-200 bg-white p-6">
-      <h1 className="text-xl font-semibold">System status</h1>
-      <ul className="mt-4 divide-y divide-slate-200" aria-live="polite">
-        <StatusRow label="Server" state={status.server} />
-        <StatusRow label="Database" state={status.database} />
-      </ul>
-    </section>
+    <>
+      <section className="max-w-md rounded-lg border border-slate-200 bg-white p-6">
+        <h1 className="text-xl font-semibold">System status</h1>
+        <ul className="mt-4 divide-y divide-slate-200" aria-live="polite">
+          <StatusRow label="Server" state={status.server} />
+          <StatusRow label="Database" state={status.database} />
+        </ul>
+      </section>
+      {user && <Problems />}
+    </>
   );
 }

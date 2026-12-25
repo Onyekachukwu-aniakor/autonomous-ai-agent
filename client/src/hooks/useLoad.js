@@ -7,6 +7,7 @@ const REFRESH_MS = 30_000;
 // must stay the same function until what it loads changes (use useCallback).
 export function useLoad(load) {
   const [state, setState] = useState({});
+  const [again, setAgain] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -21,10 +22,11 @@ export function useLoad(load) {
       active = false;
       clearInterval(timer);
     };
-  }, [load]);
+  }, [load, again]);
 
+  const reload = useCallback(() => setAgain((count) => count + 1), []);
   const setData = useCallback((data) => setState({ load, data }), [load]);
   // Nothing from the previous page or filter may show under the new one.
   const current = state.load === load ? state : {};
-  return { data: current.data, error: current.error, setData };
+  return { data: current.data, error: current.error, setData, reload };
 }

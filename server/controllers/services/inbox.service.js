@@ -92,7 +92,7 @@ export const EMAIL_EVENTS = ['email.received', 'email.complained', ...Object.key
 
 // If nothing else reached the customer, they have not been told after all.
 async function forgetNotified(delayCase, ticket) {
-  const arrived = ticket.comments.some((c) => c.author === 'agent' && c.public && !c.bounced);
+  const arrived = ticket.comments.some((c) => c.author !== 'customer' && c.public && !c.bounced);
   if (!arrived) await DelayCase.updateOne({ _id: delayCase._id }, { $unset: { firstNotifiedAt: 1 } });
 }
 

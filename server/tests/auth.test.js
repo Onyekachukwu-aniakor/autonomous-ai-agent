@@ -99,6 +99,38 @@ describe('sessions', () => {
   });
 });
 
+describe('changing your own password', () => {
+  const newPassword = 'a brand new password';
+  const change = (cookie, body) => request(app).post('/api/auth/password').set('Cookie', cookie ?? '').send(body);
+  const signIn = async () => (await login(credentials)).headers['set-cookie'][0];
+
+  it('keeps this login, ends the others and replaces the password', async () => {
+    const [here, elsewhere] = [await signIn(), await signIn()];
+    const res = await change(here, { currentPassword: staff.password, newPassword });
+
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body)).not.toMatch(/hash|\$2/i);
+    expect((await me(res.headers['set-cookie'][0])).status).toBe(200);
+    expect((await me(elsewhere)).status).toBe(401);
+    expect((await login(credentials)).status).toBe(401);
+    expect((await login({ ...credentials, password: newPassword })).status).toBe(200);
+  });
+
+  it('needs a login, the current password and a long enough new one', async () => {
+    const cookie = await signIn();
+    expect((await change(undefined, { currentPassword: staff.password, newPassword })).status).toBe(401);
+    expect((await change(cookie, { currentPassword: 'wrong', newPassword })).status).toBe(400);
+    expect((await change(cookie, { currentPassword: staff.password, newPassword: 'short' })).status).toBe(400);
+    expect((await login(credentials)).status).toBe(200);
+  });
+
+  it('limits guesses at the current password', async () => {
+    const cookie = await signIn();
+    await Promise.all(Array.from({ length: 10 }, () => change(cookie, { currentPassword: 'wrong', newPassword })));
+    expect((await change(cookie, { currentPassword: staff.password, newPassword })).status).toBe(429);
+  }, 20_000);
+});
+
 describe('roles', () => {
   const as = (role) => {
     const roleApp = express();

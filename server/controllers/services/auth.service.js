@@ -50,6 +50,23 @@ export async function login({ email, password }) {
   return { token: createSessionToken(user), user };
 }
 
+// Ends every other login this person has, and returns a token for this one.
+export async function changePassword({ _id, email }, { currentPassword, newPassword }) {
+  const attemptId = await countAttempt(email);
+  const { passwordHash } = await User.findById(_id).select('+passwordHash').lean();
+  // Not a 401, which would mean the login itself has ended.
+  if (!(await bcrypt.compare(currentPassword, passwordHash))) throw new AppError(400, 'Your current password is incorrect');
+
+  const changed = await User.findOneAndUpdate(
+    { _id, passwordHash }, // an admin may have reset it meanwhile
+    { $set: { passwordHash: await bcrypt.hash(newPassword, HASH_ROUNDS) }, $inc: { sessionVersion: 1 } },
+    { returnDocument: 'after' },
+  );
+  if (!changed) throw new AppError(409, 'Your password was changed somewhere else. Please log in again');
+  await LoginAttempt.deleteOne({ _id: attemptId });
+  return { token: createSessionToken(changed), user: changed };
+}
+
 // Loads the user each time, so switching someone off, changing their role or
 // resetting their password takes effect immediately, not when the token expires.
 export async function getUserFromToken(token) {

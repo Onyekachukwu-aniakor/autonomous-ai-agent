@@ -1,6 +1,6 @@
 # Project Scope: Autonomous Delivery Delay Agent
 
-**Status:** phases 1 to 9 are done. Real email works both ways, but goes only to a test address for now. The login and ticket pages of phase 10 are done too.
+**Status:** phases 1 to 10 are done. Real email works both ways, but goes only to a test address for now.
 
 ## Goal
 
@@ -97,8 +97,8 @@ Autonomous AI Agent/
 |  |- src/
 |  |  |- api/                shared Axios instance and API calls
 |  |  |- components/ context/ hooks/
-|  |  |- pages/              Login, Tickets, Ticket, Status; later Cases,
-|  |  |                      Approvals, Incidents, Metrics, Settings
+|  |  |- pages/              Approvals, Tickets, Cases, Incidents, Results,
+|  |  |                      Settings, Staff, Account, Status, Login
 |  |  |- App.jsx             React Router routes
 |  |  |- index.css           Tailwind import and theme
 |  |  '- main.jsx
@@ -218,7 +218,9 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 | Route | Does | Who |
 |---|---|---|
 | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Log in, log out, current user | Anyone; `me` needs a login |
+| `POST /api/auth/password` | Change your own password | Staff |
 | `GET /api/cases`, `GET /api/cases/:id` | List (filter by status, stage, cause) and view with history | Staff |
+| `POST /api/cases/:id/take-over` | Stop the agent on one case | Staff |
 | `GET /api/approvals` | List, waiting ones by default | Staff |
 | `POST /api/approvals/:id/decision` | Approve, optionally with edited text, or reject | Staff |
 | `GET /api/incidents`, `GET /api/incidents/:id` | List and view with affected cases | Staff |
@@ -228,10 +230,11 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 | `GET /api/alerts`, `POST /api/alerts/:id/resolve` | List problems, open ones by default, and mark one as dealt with | Staff |
 | `GET /api/settings` | View settings | Staff |
 | `PATCH /api/settings` | Change settings | Admin |
+| `GET /api/metrics`, `GET /api/metrics/waiting` | Results and costs (`days` is optional), and what needs attention now | Staff |
 | `POST /api/orders` | Add a customer, order and parcel; safe to repeat | Admin |
 | `GET /api/users`, `POST /api/users`, `PATCH /api/users/:id` | List and add staff, change role, reset password, switch off | Admin |
 
-Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in phase 10. `GET /api/health/monitor` is public and gives only the types of open problem.
+Lists accept `page` and `limit` (20 by default, 100 at most). `GET /api/health/monitor` is public and gives only the types of open problem.
 
 ## Phases
 
@@ -246,7 +249,7 @@ Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in 
 | 7 | AI agent | LangGraph, Claude, tools, backup template, drafts in the customer's language with an English version for staff | It finds the cause and drafts an update |
 | 8 | Safe sending | Approvals, time limit, off switch, outbox, contact rules, backup messages in French, Igbo, Hausa and Yoruba, staff alerts when the schedule stops, a job fails or email is down | One delay gives one message, and staff hear about failures |
 | 9 | Tickets and email | Our own tickets, Resend, replies, matching new customer emails to cases, bounced emails, follow-through, auto-close | The full flow works with real email |
-| 10 | Dashboard | Login and tickets (done), cases, approvals, incidents, settings, staff (including changing your own password), cost, success measure | Staff can handle a case fully |
+| 10 | Dashboard | Login, tickets, cases, approvals, incidents, settings, staff (including changing your own password), cost, success measure | Staff can handle a case fully |
 | 11 | Testing | Duplicates, outages, attacks, about 30 delay cases, customer data time limits and deletion | The agent meets the quality bar |
 | 12 | Pilot | Paid Vercel plan, real carrier, orders from the real shop, separate live database with backups, staff approve everything | Staff trust the results |
 | 13 | Automation | Automatic routine updates, switched on gradually; review raising the high-value amount to £150 | Routine updates need no staff action |

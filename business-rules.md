@@ -1,6 +1,6 @@
 # Business Rules
 
-These are the rules the agent must follow. Numbers marked **(setting)** will be editable in the dashboard; the values here are the defaults.
+These are the rules the agent must follow. Numbers marked **(setting)** can be changed by an admin on the Settings page; the values here are the defaults.
 
 ## 1. When a delivery is delayed
 
@@ -177,7 +177,7 @@ Staff see an English version beside every message in another language, so they c
 - **Back on time:** if the latest ETA is no longer late, send the back on track message only if the customer was already told about the delay. Then solve the ticket and close the case. A later slip opens a new case. While the carrier gives no date, wait instead of sending this message.
 - **Cancelled or returned:** close the case and send nothing. If a ticket exists, add a private note and solve it.
 - **Customer replies, or writes a new email about the delay:** staff take over, and the agent sends nothing more on that case. Out-of-office answers do not count: they are kept as a note. New emails are matched by the customer's address, if written after the delay was found. Emails from anyone else become a ticket for staff. So does one whose address may be forged, with a warning, and it does not stop the agent. One email covers all of that customer's late parcels.
-- **Staff reply to the customer:** staff take over. A private note does not change anything.
+- **Staff reply to the customer, or press Take over on the case:** staff take over. A private note does not change anything.
 - **Solved by staff in the dashboard:** close the case. It is not reopened for the same delay, only if the ETA changes again.
 
 If staff have taken over a case, the agent still closes it when the parcel is delivered, cancelled or returned, but sends no message. It adds a private note and leaves the ticket for staff to solve. The ticket is also left open if the customer wrote last or an email did not arrive.
