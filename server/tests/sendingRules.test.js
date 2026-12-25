@@ -102,11 +102,10 @@ describe('the send gate', () => {
   const base = {
     message: { messageType: 'delay_update', payload: { text: 'O-1 is due on 4 March.', english: 'O-1 is due on 4 March.', language: 'en', factsKey: 'k' } },
     delayCase: { status: 'open', stage: 'ready_to_send', factsKey: 'k' },
-    shipment: { promisedDate: '2027-02-28', etaDate: '2027-03-04' },
+    shipment: { status: 'in_transit', promisedDate: '2027-02-28', etaDate: '2027-03-04' },
     customer: { firstName: 'Ada', timeZone: 'Europe/London', acceptsUpdates: true },
     order: { orderNumber: 'O-1' },
-    settings: { offSwitch: false, pilotMode: false, maxMessagesPerDelivery: 3, quietHoursStart: '21:00', quietHoursEnd: '08:00', checkedLanguages: [] },
-    comments: [{ author: 'agent', public: false }, { author: 'staff', public: false }],
+    settings: { offSwitch: false, pilotMode: false, maxMessagesPerDelivery: 3, quietHoursStart: '21:00', quietHoursEnd: '08:00', silentParcelHours: 48, checkedLanguages: [] },
     sentCount: 2,
     now: NOON,
   };
@@ -122,13 +121,32 @@ describe('the send gate', () => {
     ['staff having the case', { delayCase: { stage: 'with_staff' } }, { action: 'cancel' }],
     ['a case not ready yet', { delayCase: { stage: 'investigated' } }, { action: 'hold' }],
     ['a finished case', { delayCase: { stage: 'notified' } }, { action: 'cancel' }],
-    ['a staff reply', { comments: [{ author: 'staff', public: true }] }, { action: 'cancel', nextStage: 'with_staff' }],
-    ['a customer reply', { comments: [{ author: 'customer', public: true }] }, { action: 'cancel', nextStage: 'with_staff' }],
+    ['a parcel that has arrived', { shipment: { status: 'delivered' } }, { action: 'cancel' }],
     ['an ETA that has gone by', { now: new Date('2027-03-05T12:00:00Z') }, { action: 'cancel', nextStage: 'with_staff' }],
     ['an opted-out customer', { customer: { acceptsUpdates: false } }, { action: 'cancel', nextStage: 'investigated' }],
     ['the message limit', { sentCount: 3 }, { action: 'cancel', nextStage: 'notified' }],
     ['quiet hours', { now: new Date('2027-03-01T23:00:00Z') }, { action: 'wait', until: new Date('2027-03-02T08:00:00Z') }],
   ])('stops for %s', (name, change, expected) => expect(gate(change)).toMatchObject(expected));
+
+  const final = (messageType, text, shipment) => ({ message: { messageType, payload: { text, language: 'en', factsKey: 'k', etaVersion: 2 } }, delayCase: { stage: 'notified' }, shipment: { etaVersion: 2, ...shipment } });
+  const arrived = final('delivered', 'O-1 has been delivered.', { status: 'delivered' });
+  const onTime = final('back_on_track', 'O-1 is expected on 4 March.', { promisedDate: '2027-03-05' });
+
+  it('sends final messages, and "delivered" even at the message limit', () => {
+    expect(gate({ ...arrived, sentCount: 3 }).action).toBe('send');
+    expect(gate(onTime).action).toBe('send');
+  });
+
+  it.each([
+    ['late again', { ...onTime, shipment: { etaVersion: 2 } }, { action: 'cancel' }],
+    ['delivered meanwhile', { ...onTime, shipment: { ...onTime.shipment, status: 'delivered' } }, { action: 'cancel' }],
+    ['given a new date', { ...onTime, shipment: { ...onTime.shipment, etaVersion: 3 } }, { action: 'cancel' }],
+    ['at the message limit', { ...onTime, sentCount: 3 }, { action: 'cancel', close: true }],
+    ['opted out', { ...arrived, customer: { acceptsUpdates: false } }, { action: 'cancel', close: true }],
+    ['with staff', { ...arrived, delayCase: { stage: 'with_staff' } }, { action: 'cancel' }],
+  ])('stops a final message for a case that is %s', (name, change, expected) => {
+    expect(gate(change)).toMatchObject(expected);
+  });
 
   it('sends a holding message only while staff have not answered, and never in the pilot', () => {
     const holding = { message: { messageType: 'holding', payload: { text: 'O-1 is late.', language: 'en', factsKey: 'k' } } };

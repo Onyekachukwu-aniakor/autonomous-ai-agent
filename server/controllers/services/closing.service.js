@@ -1,0 +1,32 @@
+import Approval from '../../models/Approval.js';
+import DelayCase from '../../models/DelayCase.js';
+import { closeIncidentIfEmpty } from './incident.service.js';
+import { publishTicketUpdate } from './outbox.service.js';
+
+// The message staff were asked about is no longer wanted.
+export const withdrawApprovals = (caseId) =>
+  Approval.updateMany({ delayCase: caseId, status: 'pending' }, { status: 'withdrawn' });
+
+// Staff do the talking from here. Anything in the outbox is stopped by the send gate.
+export async function takeOver(caseId) {
+  const { modifiedCount } = await DelayCase.updateOne(
+    { _id: caseId, status: 'open', stage: { $ne: 'with_staff' } },
+    { stage: 'with_staff' },
+  );
+  await withdrawApprovals(caseId);
+  return modifiedCount === 1;
+}
+
+// The only place a case is closed. ticketDue asks for the ticket to be finished
+// off, unless staff already did that themselves.
+export async function closeCase(caseId, closedReason, now = new Date()) {
+  const closed = await DelayCase.findOneAndUpdate(
+    { _id: caseId, status: 'open' },
+    { status: 'closed', closedReason, closedAt: now, ...(closedReason !== 'solved_by_staff' && { ticketDue: now }) },
+    { returnDocument: 'after', runValidators: true },
+  ).lean();
+  if (!closed) return false;
+  await Promise.all([withdrawApprovals(caseId), closeIncidentIfEmpty(closed.incident, now)]);
+  if (closed.ticketDue) await publishTicketUpdate(closed);
+  return true;
+}

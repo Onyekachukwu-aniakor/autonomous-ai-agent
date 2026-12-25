@@ -1,6 +1,6 @@
 # Project Scope: Autonomous Delivery Delay Agent
 
-**Status:** phases 1 to 8 are done. Next: phase 9.
+**Status:** phases 1 to 8 are done. Phase 9 is built and works with fake email; it still needs testing with a real Brevo account. The login and ticket pages of phase 10 are done too.
 
 ## Goal
 
@@ -14,14 +14,15 @@ Detect when a customer's delivery is delayed, investigate the cause, open a supp
 
 - Delay detection from carrier webhooks and a scheduled check
 - Investigation by an AI agent
-- Zendesk tickets, customer updates and customer replies
+- Our own support tickets, customer updates and customer replies
 - Staff dashboard for cases, approvals, incidents, metrics and settings
 - Follow-up messages and automatic ticket closing
 
 **Not included**
 
 - n8n or other workflow tools
-- A custom helpdesk: Zendesk holds the tickets and conversations
+- An outside helpdesk. Zendesk was replaced by our own tickets and Brevo, because it needs a work email address to sign up
+- Opening attachments: only their names are kept
 - SMS or WhatsApp: email first, other channels later
 - Languages other than English, French, Igbo, Hausa and Yoruba: these customers get English
 - Combining several late parcels into one message for the same customer: may come later
@@ -39,10 +40,11 @@ Detect when a customer's delivery is delayed, investigate the cause, open a supp
 | Database | MongoDB Atlas, Mongoose |
 | AI | LangGraph with Claude Opus (`claude-opus-5-6`) through `@langchain/anthropic` |
 | Agent state | MongoDB checkpointer for LangGraph |
-| Webhooks | Incoming from the carrier and Zendesk, received by Express and verified with Node `crypto` |
+| Webhooks | Incoming from the carrier and Brevo, received by Express and verified with Node `crypto` |
 | API | REST API built with Express, under `/api` |
 | Queue and schedule | QStash |
-| Tickets and customer email | Zendesk |
+| Tickets | Our own, in MongoDB and the dashboard |
+| Customer email | Brevo, for sending and for replies |
 | Authentication | JWT in an `httpOnly` cookie, with staff roles |
 | Validation | Zod |
 | Hosting | Vercel, two projects (client and server) from one GitHub repo |
@@ -66,7 +68,7 @@ Detect when a customer's delivery is delayed, investigate the cause, open a supp
                                            v QStash job
 +--------------------- LangGraph + Claude Opus ----------------------------+
 | load case -> investigate <-> read-only tools (or reuse incident cause)   |
-|   -> create Zendesk ticket (private note)                                |
+|   -> create ticket (private note)                                        |
 |   -> draft update (Claude unavailable -> backup template)                |
 |   -> approval rules (code)                                               |
 |        | routine      | refund / high value / unclear -> WAIT            |
@@ -78,14 +80,14 @@ Detect when a customer's delivery is delayed, investigate the cause, open a supp
 |   OUTBOX -> public reply on the ticket, once only                        |
 +---------------+---------------------------------------+------------------+
                 v                                       v
-          MongoDB Atlas                             Zendesk <-----> Customer
+          MongoDB Atlas                              Brevo <------> Customer
                 ^                                       |    email / replies
-                '---------- signed webhook <------------'
+                '---- webhook (secret token) <----------'
 
  Follow-through: back on track or delivered -> final update -> close ticket
 ```
 
-**Data ownership:** Zendesk holds tickets and the customer conversation. MongoDB holds orders, shipments, delay cases, approvals and agent runs. Each delay case stores its Zendesk ticket ID.
+**Data ownership:** MongoDB holds everything, including tickets and the customer conversation. Brevo only carries the emails, though it keeps its own copies for a time.
 
 ## Folder structure
 
@@ -95,8 +97,8 @@ Autonomous AI Agent/
 |  |- src/
 |  |  |- api/                shared Axios instance and API calls
 |  |  |- components/ context/ hooks/
-|  |  |- pages/              Login, Cases, CaseDetail, Approvals,
-|  |  |                      Incidents, Metrics, Settings
+|  |  |- pages/              Login, Tickets, Ticket, Status; later Cases,
+|  |  |                      Approvals, Incidents, Metrics, Settings
 |  |  |- App.jsx             React Router routes
 |  |  |- index.css           Tailwind import and theme
 |  |  '- main.jsx
@@ -107,21 +109,22 @@ Autonomous AI Agent/
 |  |- models/                Model: User, Customer, Order, Shipment,
 |  |                         DelayCase, Incident, AgentRun, Approval,
 |  |                         WebhookEvent, Outbox, Settings, LoginAttempt,
-|  |                         Alert, JobRun
+|  |                         Alert, JobRun, Ticket
 |  |- routes/                URLs only
 |  |- middleware/            auth, role, validate, database, error,
 |  |                         signature, verifyCarrier, verifyQstash,
-|  |                         verifyZendesk
+|  |                         verifyBrevo, verifyZendesk
 |  |- validators/            Zod schemas
 |  |- controllers/           Umbrella for everything controller-related
-|  |  |- handlers/           auth, case, approval, incident, settings,
+|  |  |- handlers/           auth, case, approval, incident, ticket, settings,
 |  |  |                      metrics, webhook, job
 |  |  |- services/           auth, delay, case, incident, investigation,
-|  |  |                      approval, ticket, outbox, alert, followUp,
-|  |  |                      metrics
+|  |  |                      approval, ticket, outbox, sending, closing,
+|  |  |                      caseLock, alert, followUp, inbox, desk, metrics
 |  |  |- policies/           delayRules, causeRules, factCheck,
 |  |  |                      approvalRules, contactRules, sendGate
-|  |  |- integrations/       carrier, zendesk, qstash (plus fake versions)
+|  |  |- integrations/       carrier, helpdesk, email, qstash (plus fake
+|  |  |                      carrier and email)
 |  |  '- agent/              graph, state, prompts, templates, nodes/, tools/
 |  |- tests/
 |  '- server.js              main file
@@ -184,8 +187,11 @@ A message held during quiet hours goes through these checks again before it is s
 | Webhook received | Carrier + event ID | Processing an event twice |
 | Case opened | Shipment ID, open cases only | Two cases |
 | Agent run | Case ID + a key for the facts it is based on | Paying for the same investigation twice |
-| Ticket created | Case ID, stored as Zendesk `external_id` | Duplicate tickets |
+| Ticket created | Case ID, stored as `externalId` | Duplicate tickets |
 | Message sent | Case ID + message type + ETA version | Duplicate messages |
+| Email handed to Brevo | A random key saved before sending | Sending again when Brevo's answer is lost |
+| Customer email received | Brevo's ID for the email | Adding it twice |
+| Staff reply or note | An ID made by the page | Double clicks |
 
 The ETA version allows a new update if the delivery slips again. Outgoing actions are saved in the outbox before they are sent, so a crash cannot silently lose one.
 
@@ -194,7 +200,8 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 | Route | Caller | Check |
 |---|---|---|
 | `/api/webhooks/carrier` | Carrier | HMAC of the raw body |
-| `/api/webhooks/zendesk` | Zendesk | Zendesk webhook signature |
+| `/api/webhooks/brevo/*` | Brevo | Secret token (Brevo does not sign its webhooks) |
+| `/api/webhooks/zendesk` | Zendesk, if ever used | Zendesk webhook signature |
 | `/api/jobs/*` | QStash | QStash signature |
 | Other `/api/*` routes | Staff | JWT cookie and role check (login is public) |
 
@@ -215,6 +222,9 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 | `GET /api/approvals` | List, waiting ones by default | Staff |
 | `POST /api/approvals/:id/decision` | Approve, optionally with edited text, or reject | Staff |
 | `GET /api/incidents`, `GET /api/incidents/:id` | List and view with affected cases | Staff |
+| `GET /api/tickets`, `GET /api/tickets/:id` | List (filter by status) and view with the conversation and order | Staff |
+| `POST /api/tickets/:id/replies`, `POST /api/tickets/:id/notes` | Email the customer, or add a private note | Staff |
+| `PATCH /api/tickets/:id/status` | Solve or open again | Staff |
 | `GET /api/alerts`, `POST /api/alerts/:id/resolve` | List problems, open ones by default, and mark one as dealt with | Staff |
 | `GET /api/settings` | View settings | Staff |
 | `PATCH /api/settings` | Change settings | Admin |
@@ -229,14 +239,14 @@ Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in 
 |---|---|---|---|
 | 1 | Rules | Delay, approval, contact and message rules | Open decisions below are settled |
 | 2 | Setup | GitHub repo, client (Tailwind, React Router, Axios), server, Atlas, API keys | Both apps run locally |
-| 3 | Models | Schemas, unique indexes, sample data, fake carrier and Zendesk | Sample late parcels exist |
+| 3 | Models | Schemas, unique indexes, sample data, fake carrier and tickets | Sample late parcels exist |
 | 4 | Security | JWT, roles, Zod, three signature checks | Bad requests are rejected |
 | 5 | Core API | Routes and handlers, first test deployment | Endpoints work on a Vercel URL |
 | 6 | Detection | Webhook, schedule, QStash, idempotency, incident grouping, closing cancelled, returned and back-on-time cases | Each late parcel opens one case, and every case can close |
 | 7 | AI agent | LangGraph, Claude, tools, backup template, drafts in the customer's language with an English version for staff | It finds the cause and drafts an update |
-| 8 | Safe sending | Approvals, time limit, off switch, outbox, contact rules, backup messages in French, Igbo, Hausa and Yoruba, staff alerts when the schedule stops, a job fails or Zendesk is down | One delay gives one message, and staff hear about failures |
-| 9 | Zendesk | Tickets, replies, matching new customer emails to cases, follow-through, auto-close | The full flow works in a trial account |
-| 10 | Dashboard | Login, cases, approvals, incidents, settings, staff (including changing your own password), cost, success measure | Staff can handle a case fully |
+| 8 | Safe sending | Approvals, time limit, off switch, outbox, contact rules, backup messages in French, Igbo, Hausa and Yoruba, staff alerts when the schedule stops, a job fails or email is down | One delay gives one message, and staff hear about failures |
+| 9 | Tickets and email | Our own tickets, Brevo, replies, matching new customer emails to cases, bounced emails, follow-through, auto-close | The full flow works with real email |
+| 10 | Dashboard | Login and tickets (done), cases, approvals, incidents, settings, staff (including changing your own password), cost, success measure | Staff can handle a case fully |
 | 11 | Testing | Duplicates, outages, attacks, about 30 delay cases, customer data time limits and deletion | The agent meets the quality bar |
 | 12 | Pilot | Paid Vercel plan, real carrier, orders from the real shop, separate live database with backups, staff approve everything | Staff trust the results |
 | 13 | Automation | Automatic routine updates, switched on gradually; review raising the high-value amount to £150 | Routine updates need no staff action |
@@ -245,8 +255,8 @@ Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in 
 
 - **Node.js:** 22.13 or newer (developed on 22.19). React Router stays on v7 because v8 needs Node 22.22.
 - **Vercel:** functions stop after 300 seconds on the free plan and 800 on Pro. There is no always-on worker, so QStash calls the server and agent runs must be able to resume.
-- **Zendesk:** paid, with a limited trial. Use the fake version until phase 9.
-- **Zendesk triggers:** default triggers may email customers when a ticket is created. Adjust them so only the approved update goes out.
+- **Brevo:** needs a verified sending domain, and a separate subdomain with two MX records for replies. Emails are only pretend until its settings are added. Still to confirm: that the plan includes receiving email, and its daily sending limit.
+- **Lost replies:** Brevo's documents do not say whether it sends a failed webhook again. If it does not, a reply that arrives while the server is down is missing from the ticket.
 - **Claude:** API usage is billed separately from a claude.ai subscription. Opus 5.6 requires 30-day data retention, so avoid sending customer data the agent does not need.
 
 ## Open decisions

@@ -14,6 +14,9 @@
     "create-user": "node scripts/createUser.js",
     "check-now": "node scripts/checkNow.js",
     "simulate": "node scripts/simulateScan.js",
+    "simulate-ticket": "node scripts/simulateTicket.js",
+    "connect-brevo": "node scripts/connectBrevo.js",
+    "connect-zendesk": "node scripts/connectZendesk.js",
     "schedule": "node scripts/setupSchedule.js",
     "test": "vitest run",
     "lint": "eslint ."

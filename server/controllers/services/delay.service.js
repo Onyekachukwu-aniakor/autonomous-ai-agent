@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
-import Approval from '../../models/Approval.js';
 import DelayCase from '../../models/DelayCase.js';
 import Settings from '../../models/Settings.js';
 import Shipment from '../../models/Shipment.js';
 import { carrier } from '../integrations/carrier/index.js';
 import { findCause } from '../policies/causeRules.js';
 import { FINISHED_STATUSES, findDelay, localDate } from '../policies/delayRules.js';
-import { closeIncidentIfEmpty, joinIncident } from './incident.service.js';
+import { closeCase, withdrawApprovals } from './closing.service.js';
+import { queueFinalMessage } from './followUp.service.js';
+import { joinIncident } from './incident.service.js';
 import { queueInvestigations } from './investigation.service.js';
 
 const PAGE_SIZE = 50;
@@ -52,10 +53,6 @@ const NOT_SENT_YET = ['investigated', 'awaiting_approval', 'ready_to_send'];
 const isOutdated = ({ stage, factsKey, notifiedEtaVersion }, newKey, etaVersion) =>
   stage === 'notified' ? etaVersion > (notifiedEtaVersion ?? 0) : NOT_SENT_YET.includes(stage) && factsKey !== newKey;
 
-// The message staff were asked about is no longer right.
-const withdrawApprovals = (delayCase) =>
-  Approval.updateMany({ delayCase: delayCase._id, status: 'pending' }, { status: 'withdrawn' });
-
 async function openCase(shipment, values) {
   // If staff solved the last case, do not reopen it for the same delay.
   const previous = await DelayCase.findOne({ shipment: shipment._id }).sort({ createdAt: -1, _id: -1 });
@@ -76,7 +73,7 @@ async function openCase(shipment, values) {
   }
 }
 
-// Returns null while the customer is still owed a final message (phase 9 sends it).
+// Returns null while the customer is still owed a final message.
 function closingReason(delayCase, status) {
   if (status === 'cancelled' || status === 'returned') return status;
   if (delayCase.firstNotifiedAt && delayCase.stage !== 'with_staff') return null;
@@ -91,16 +88,7 @@ async function dropUnsentUpdate(delayCase) {
     { _id: delayCase._id, status: 'open', stage: { $nin: ['notified', 'with_staff'] } },
     { stage: 'notified' },
   );
-  if (modifiedCount) await withdrawApprovals(delayCase);
-  return modifiedCount === 1;
-}
-
-async function closeCase(delayCase, closedReason, now) {
-  const { modifiedCount } = await DelayCase.updateOne(
-    { _id: delayCase._id, status: 'open' },
-    { status: 'closed', closedReason, closedAt: now },
-  );
-  await Promise.all([withdrawApprovals(delayCase), closeIncidentIfEmpty(delayCase.incident, now)]);
+  if (modifiedCount) await withdrawApprovals(delayCase._id);
   return modifiedCount === 1;
 }
 
@@ -121,8 +109,11 @@ export async function checkShipment(id, { settings, now = new Date() } = {}) {
 
   if (!delayReason) {
     const reason = delayCase && closingReason(delayCase, shipment.status);
-    if (reason) return (await closeCase(delayCase, reason, now)) ? 'closed' : 'unchanged';
-    return delayCase && (await dropUnsentUpdate(delayCase)) ? 'updated' : 'unchanged';
+    if (reason) return (await closeCase(delayCase._id, reason, now)) ? 'closed' : 'unchanged';
+    if (!delayCase) return 'unchanged';
+    const dropped = await dropUnsentUpdate(delayCase);
+    await queueFinalMessage(delayCase, shipment, localDate(now, timeZone));
+    return dropped ? 'updated' : 'unchanged';
   }
 
   const { etaVersion } = shipment;
@@ -142,7 +133,7 @@ export async function checkShipment(id, { settings, now = new Date() } = {}) {
     delayCase.set({ delayReason, etaVersion, factsKey, ...(canReviseCause && cause) });
     if (delayCase.isModified()) {
       await delayCase.save();
-      if (outdated) await withdrawApprovals(delayCase);
+      if (outdated) await withdrawApprovals(delayCase._id);
       result = 'updated';
     }
   }

@@ -16,6 +16,12 @@ describe('environment settings', () => {
     await expect(import('../config/env.js')).rejects.toThrow(name);
   });
 
+  it('needs all of the Brevo settings or none', async () => {
+    vi.resetModules();
+    vi.stubEnv('BREVO_API_KEY', 'key');
+    await expect(import('../config/env.js')).rejects.toThrow('BREVO_WEBHOOK_SECRET is missing');
+  });
+
   it('rejects a bad MONGODB_URI without printing its value', async () => {
     vi.resetModules();
     vi.stubEnv('MONGODB_URI', 'my-secret-value');

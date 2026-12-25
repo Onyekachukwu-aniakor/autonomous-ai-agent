@@ -17,6 +17,16 @@ export default defineConfig({
       QSTASH_CURRENT_SIGNING_KEY: 'test-qstash-current-key',
       QSTASH_NEXT_SIGNING_KEY: 'test-qstash-next-key',
       ANTHROPIC_API_KEY: 'test-anthropic-key',
+      // Empty, so tests never send real email even once .env has a real account.
+      BREVO_API_KEY: '',
+      BREVO_SENDER_EMAIL: '',
+      BREVO_SENDER_NAME: '',
+      BREVO_REPLY_DOMAIN: '',
+      BREVO_WEBHOOK_SECRET: '',
+      EMAIL_TEST_TO: '',
+      ZENDESK_SUBDOMAIN: '',
+      ZENDESK_CLIENT_ID: '',
+      ZENDESK_CLIENT_SECRET: '',
     },
   },
 });

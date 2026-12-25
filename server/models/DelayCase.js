@@ -52,15 +52,18 @@ const delayCaseSchema = new mongoose.Schema(
       ),
     },
 
-    zendeskTicketId: String,
-    ticketStatus: { type: String, enum: ['new', 'open', 'pending', 'solved'] },
+    ticketId: String,
+    ticketSystem: String, // where the ticket is: our own desk or Zendesk
+    ticketDue: Date, // set when the ticket needs a new note or finishing off
+    ticketSyncedAt: Date,
+    ticketStatus: { type: String, enum: ['new', 'open', 'pending', 'hold', 'solved', 'closed'] },
 
     // Used for the success measure: did we tell them before they contacted us?
     firstNotifiedAt: Date,
     // The ETA version the customer was last told about. Only a newer one is news.
     notifiedEtaVersion: Number,
-    // Held while a message is being sent, so that one case sends one at a time.
-    sendingUntil: Date,
+    // Held while a job works on this case's ticket or emails. See caseLock.js.
+    lockedUntil: Date,
     customerContactedAt: Date,
 
     closedAt: Date,
@@ -85,6 +88,8 @@ delayCaseSchema.index(
   { unique: true, partialFilterExpression: { status: 'open' } },
 );
 delayCaseSchema.index({ status: 1, createdAt: -1 });
+delayCaseSchema.index({ ticketId: 1 }, { sparse: true });
+delayCaseSchema.index({ customer: 1, status: 1 });
 // For counting similar cases when looking for a shared incident.
 delayCaseSchema.index({ carrier: 1, causeLocation: 1, cause: 1, createdAt: -1 });
 

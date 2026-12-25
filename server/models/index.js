@@ -11,6 +11,7 @@ import './Order.js';
 import './Outbox.js';
 import './Settings.js';
 import './Shipment.js';
+import './Ticket.js';
 import './User.js';
 import './WebhookEvent.js';
 

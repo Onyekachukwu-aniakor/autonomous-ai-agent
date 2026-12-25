@@ -41,13 +41,16 @@ describe('carrier webhook', () => {
 describe('zendesk webhook', () => {
   const timestamp = '2026-12-24T10:00:00Z';
   const path = '/api/webhooks/zendesk';
-  const signed = {
+  const sign = (content) => ({
     'x-zendesk-webhook-signature-timestamp': timestamp,
-    'x-zendesk-webhook-signature': hmac(env.ZENDESK_WEBHOOK_SECRET, timestamp + body, 'base64'),
-  };
+    'x-zendesk-webhook-signature': hmac(env.ZENDESK_WEBHOOK_SECRET, timestamp + content, 'base64'),
+  });
+  const signed = sign(body);
 
   it('accepts a correct signature', async () => {
-    expect((await post(path, signed)).status).toBe(501);
+    const event = JSON.stringify({ id: 'e1', type: 'zen:event-type:ticket.created', detail: { id: 'a'.repeat(24) } });
+    expect((await post(path, sign(event), event)).body).toEqual({ result: 'ignored' }); // tickets are not in Zendesk
+    expect((await post(path, signed)).status).toBe(400); // signed, but not a ticket event
   });
 
   it('rejects missing, tampered and re-dated requests', async () => {

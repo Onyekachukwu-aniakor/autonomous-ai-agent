@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FakeCarrierParcel } from '../controllers/integrations/carrier/fakeCarrier.js';
 import { carrier } from '../controllers/integrations/carrier/index.js';
-import { zendesk } from '../controllers/integrations/zendesk/index.js';
 import { useDatabase } from './helpers/useDatabase.js';
 
 useDatabase();
@@ -38,41 +37,5 @@ describe('fake carrier', () => {
   it('handles unknown parcels', async () => {
     expect(await carrier.getTracking('nope')).toBeNull();
     await expect(carrier.addScan('nope', { status: 'delivered' })).rejects.toThrow('Unknown');
-  });
-});
-
-describe('fake Zendesk', () => {
-  const ticket = {
-    externalId: 'case-1',
-    requester: { name: 'Amelia', email: 'amelia@example.com' },
-    subject: 'Delay',
-    privateNote: 'Held at customs',
-  };
-
-  it('follows a ticket from private note to solved', async () => {
-    const { id, status, comments } = await zendesk.createTicket(ticket);
-    expect(status).toBe('new');
-    expect(comments).toMatchObject([{ public: false, body: 'Held at customs' }]);
-
-    await zendesk.addPrivateNote(id, 'Approved');
-    expect((await zendesk.addPublicReply(id, 'Running late')).status).toBe('pending');
-    expect((await zendesk.addCustomerReply(id, 'Thanks')).status).toBe('open');
-    expect((await zendesk.solveTicket(id)).status).toBe('solved');
-
-    const saved = await zendesk.findTicketByExternalId('case-1');
-    expect(saved.id).toBe(id);
-    expect(saved.comments.map((c) => [c.author, c.public])).toEqual([
-      ['agent', false],
-      ['agent', false],
-      ['agent', true],
-      ['customer', true],
-    ]);
-  });
-
-  it('allows duplicates like the real one, so our own checks get tested', async () => {
-    const first = await zendesk.createTicket(ticket);
-    const second = await zendesk.createTicket(ticket);
-
-    expect(first.id).not.toBe(second.id);
   });
 });

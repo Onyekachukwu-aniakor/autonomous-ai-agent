@@ -1,36 +1,26 @@
-import { createHash } from 'node:crypto';
-import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '../config/env.js';
-import { FakeCarrierParcel } from '../controllers/integrations/carrier/fakeCarrier.js';
 import { carrier } from '../controllers/integrations/carrier/index.js';
+import { FakeEmail } from '../controllers/integrations/email/fakeEmail.js';
 import { publishJob } from '../controllers/integrations/qstash/index.js';
-import { addCustomerReply, FakeZendeskTicket } from '../controllers/integrations/zendesk/fakeZendesk.js';
 import { continueCases, decideApproval, decideNextStep } from '../controllers/services/approval.service.js';
 import { checkShipment } from '../controllers/services/delay.service.js';
-import { sendDueMessages, sendMessage } from '../controllers/services/outbox.service.js';
-import AgentRun from '../models/AgentRun.js';
+import { sendDueMessages } from '../controllers/services/outbox.service.js';
 import Alert from '../models/Alert.js';
 import Approval from '../models/Approval.js';
 import Customer from '../models/Customer.js';
 import DelayCase from '../models/DelayCase.js';
 import JobRun from '../models/JobRun.js';
-import Order from '../models/Order.js';
 import Outbox from '../models/Outbox.js';
-import Settings from '../models/Settings.js';
-import Shipment from '../models/Shipment.js';
+import Ticket from '../models/Ticket.js';
 import app from '../server.js';
+import { HOUR, STAFF, approve, customerWrites, day, deliver, emails, investigate, job, lateCase, load, message, send, setSettings, slip, words } from './helpers/lateCase.js';
 import { useDatabase } from './helpers/useDatabase.js';
 
 vi.mock('../controllers/integrations/qstash/index.js', () => ({ publishJob: vi.fn() }));
 
 useDatabase();
-
-const HOUR = 3_600_000;
-const STAFF = '6'.repeat(24);
-const day = (offset) => new Date(Date.now() + offset * 24 * HOUR).toISOString().slice(0, 10);
-const words = (date) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
 
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -39,49 +29,6 @@ beforeEach(async () => {
   await setSettings({ pilotMode: false, quietHoursStart: '00:00', quietHoursEnd: '00:00' });
 });
 afterEach(() => vi.restoreAllMocks());
-
-const setSettings = async (values) => {
-  await Settings.load();
-  await Settings.updateOne({ _id: 'global' }, values);
-};
-
-// Puts a case where phase 7 leaves it: investigated, with a draft.
-async function investigate(shipment, { cause = 'weather', language = 'en' } = {}) {
-  const delayCase = await DelayCase.findOne({ shipment: shipment._id, status: 'open' });
-  const { etaDate } = await Shipment.findById(shipment._id);
-  const english = `Hi Ada, order O1 is late because of snow. It is now due on ${words(etaDate)}. Sorry.`;
-  const text = language === 'fr' ? `Bonjour Ada, la commande O1 arrivera le ${new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(etaDate))}.` : english;
-  await DelayCase.updateOne({ _id: delayCase._id }, { stage: 'investigated', cause, investigation: { summary: 'Snow in Hull.', source: 'claude' }, draft: { text, english, language, source: 'claude' } });
-  await AgentRun.updateOne({ threadId: `${delayCase._id}:${delayCase.factsKey}` }, { delayCase: delayCase._id, status: 'completed' }, { upsert: true });
-  return delayCase._id.toString();
-}
-
-async function lateCase({ customer = {}, totalPence = 1000, ...options } = {}) {
-  const owner = await Customer.create({ firstName: 'Ada', lastName: 'Obi', email: 'ada@example.org', ...customer });
-  const order = await Order.create({ orderNumber: 'O1', customer: owner, totalPence, placedAt: new Date() });
-  await FakeCarrierParcel.create({ trackingNumber: 'T1', status: 'in_transit', etaDate: day(3), events: [] });
-  const shipment = await Shipment.create({ order, carrier: carrier.name, trackingNumber: 'T1', promisedDate: day(3), etaDate: day(3), etaVersion: 1 });
-  await slip(6, shipment);
-  return { id: await investigate(shipment, options), shipment };
-}
-async function slip(days, shipment) {
-  await carrier.addScan('T1', { status: 'exception', description: 'Heavy snow', location: 'Hull', etaDate: day(days) });
-  await checkShipment(shipment._id);
-}
-const deliver = async () => carrier.addScan('T1', { status: 'delivered', description: 'Delivered', location: 'Hull' });
-
-const load = (id) => DelayCase.findById(id).lean();
-const message = (type = 'delay_update') => Outbox.findOne({ messageType: type }).sort({ createdAt: -1 }).lean();
-const send = async (type) => sendMessage((await message(type))._id);
-const emails = async () => (await FakeZendeskTicket.find().lean()).flatMap((t) => t.comments.filter((c) => c.public && c.author === 'agent').map((c) => c.body));
-const approve = async (body = {}) => decideApproval((await Approval.findOne({ status: 'pending' }))._id, { decision: 'approved', ...body }, STAFF);
-
-function job(name, payload = {}) {
-  const url = `/api/jobs/${name}`;
-  const body = JSON.stringify(payload);
-  const signature = jwt.sign({ body: createHash('sha256').update(body).digest('base64url') }, env.QSTASH_CURRENT_SIGNING_KEY, { issuer: 'Upstash', subject: `${env.SERVER_URL}${url}`, expiresIn: 300 });
-  return request(app).post(url).set('upstash-signature', signature).send(body);
-}
 
 describe('a routine update', () => {
   it('is sent once, however often and however many times at once it is tried', async () => {
@@ -99,9 +46,9 @@ describe('a routine update', () => {
     const saved = await load(id);
     expect(saved).toMatchObject({ stage: 'notified', notifiedEtaVersion: 2, ticketStatus: 'pending' });
     expect(saved.firstNotifiedAt).toBeInstanceOf(Date);
-    expect(saved.sendingUntil).toBeUndefined();
+    expect(saved.lockedUntil).toBeUndefined();
 
-    const [ticket] = await FakeZendeskTicket.find().lean();
+    const [ticket] = await Ticket.find().lean();
     expect(ticket).toMatchObject({ externalId: id, requester: { email: 'ada@example.org' } });
     expect(ticket.comments[0]).toMatchObject({ public: false, body: expect.stringContaining('Snow in Hull') });
   });
@@ -115,7 +62,7 @@ describe('a routine update', () => {
 
     expect(await send()).toBe('sent');
     expect(await emails()).toHaveLength(1);
-    expect(await FakeZendeskTicket.countDocuments()).toBe(1);
+    expect(await Ticket.countDocuments()).toBe(1);
   });
 
   it('is recorded as sent after a crash even if the parcel has changed since', async () => {
@@ -146,7 +93,7 @@ describe('a routine update', () => {
     await send();
     expect(await emails()).toHaveLength(2);
     expect((await emails())[1]).toContain(words(day(9)));
-    expect(await FakeZendeskTicket.countDocuments()).toBe(1);
+    expect(await Ticket.countDocuments()).toBe(1);
   });
 });
 
@@ -208,7 +155,7 @@ describe('the send gate, with live data', () => {
     const { id, shipment } = await lateCase();
     await decideNextStep(id);
     await send();
-    await addCustomerReply((await load(id)).zendeskTicketId, 'Where is it?');
+    await customerWrites((await load(id)).ticketId, 'Where is it?');
     await slip(9, shipment);
     await investigate(shipment);
     await decideNextStep(id);
@@ -237,7 +184,7 @@ describe('the send gate, with live data', () => {
     await Customer.updateOne({}, { acceptsUpdates: false });
     expect(await send()).toBe('cancel');
     expect(await decideNextStep(id)).toBe('nothing_to_send');
-    expect(await FakeZendeskTicket.countDocuments()).toBe(0);
+    expect(await Ticket.countDocuments()).toBe(0);
   });
 });
 
@@ -376,14 +323,14 @@ describe('the holding message', () => {
 });
 
 describe('failures reach staff', () => {
-  it('reports Zendesk being down once, keeps the message, and clears the alert after recovery', async () => {
+  it('reports Brevo being down once, keeps the message, and clears the alert after recovery', async () => {
     const { id } = await lateCase();
     await decideNextStep(id);
-    const down = vi.spyOn(FakeZendeskTicket, 'findOne').mockRejectedValue(new Error('503 from Zendesk'));
+    const down = vi.spyOn(FakeEmail, 'findOneAndUpdate').mockRejectedValue(new Error('503 from Brevo'));
     await expect(send()).rejects.toThrow('503');
     await expect(send()).rejects.toThrow('503');
-    expect(await Alert.find().lean()).toMatchObject([{ type: 'zendesk_down', status: 'open', count: 2 }]);
-    expect(await message()).toMatchObject({ status: 'pending', attempts: 2, reason: '503 from Zendesk' });
+    expect(await Alert.find().lean()).toMatchObject([{ type: 'email_down', status: 'open', count: 2 }]);
+    expect(await message()).toMatchObject({ status: 'pending', attempts: 2, reason: '503 from Brevo' });
 
     down.mockRestore();
     expect(await send()).toBe('sent');

@@ -17,7 +17,7 @@ function StatusRow({ label, state }) {
   );
 }
 
-export default function Home() {
+export default function Status() {
   const [status, setStatus] = useState({ server: 'Checking…', database: 'Checking…' });
 
   useEffect(() => {

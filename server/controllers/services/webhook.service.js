@@ -1,8 +1,10 @@
 import Shipment from '../../models/Shipment.js';
 import WebhookEvent from '../../models/WebhookEvent.js';
 import { carrier } from '../integrations/carrier/index.js';
+import { helpdesk } from '../integrations/helpdesk/index.js';
 import { checkShipment } from './delay.service.js';
 import { queueInvestigations } from './investigation.service.js';
+import { syncTicket } from './ticket.service.js';
 
 async function saveEvent(key, payload) {
   try {
@@ -13,33 +15,46 @@ async function saveEvent(key, payload) {
   }
 }
 
-// An event saved earlier but never finished is processed again, so a crash
-// halfway does not lose it.
-export async function handleCarrierEvent(payload) {
-  const event = await saveEvent({ source: carrier.name, eventId: payload.eventId }, payload);
+// Does the work once per event. One saved earlier but never finished is processed
+// again, so a crash halfway does not lose it. If the work fails, the sender sees
+// an error and sends the event again.
+export async function processOnce(key, payload, work) {
+  const event = await saveEvent(key, payload);
   if (event.status === 'processed' || event.status === 'ignored') return 'duplicate';
 
-  const finish = (values) => WebhookEvent.updateOne({ _id: event._id }, { ...values, processedAt: new Date() });
+  const finish = (status, error) =>
+    WebhookEvent.updateOne(
+      { _id: event._id },
+      { $set: { status, processedAt: new Date(), ...(error && { error }) }, ...(!error && { $unset: { error: 1 } }) },
+    );
   try {
-    const shipment = await Shipment.exists({
-      carrier: carrier.name,
-      trackingNumber: payload.trackingNumber,
-    });
-    if (!shipment) {
-      // Sending it again would not help. If the order is added later, the
-      // scheduled check picks the parcel up.
-      await finish({ status: 'ignored', error: 'Unknown tracking number' });
-      return 'ignored';
-    }
+    const ignoredBecause = await work();
+    const status = ignoredBecause ? 'ignored' : 'processed';
+    await finish(status, ignoredBecause);
+    return status;
+  } catch (error) {
+    await finish('failed', error.message);
+    throw error;
+  }
+}
+
+export function handleCarrierEvent(payload) {
+  const { eventId, trackingNumber } = payload;
+  return processOnce({ source: carrier.name, eventId }, payload, async () => {
+    const shipment = await Shipment.exists({ carrier: carrier.name, trackingNumber });
+    // Sending it again would not help. If the order is added later, the scheduled
+    // check picks the parcel up.
+    if (!shipment) return 'Unknown tracking number';
     await checkShipment(shipment._id);
     await queueInvestigations({ shipment: shipment._id });
-    await WebhookEvent.updateOne(
-      { _id: event._id },
-      { $set: { status: 'processed', processedAt: new Date() }, $unset: { error: 1 } },
-    );
-    return 'processed';
-  } catch (error) {
-    await finish({ status: 'failed', error: error.message });
-    throw error; // the carrier sees a failure and sends the event again
-  }
+    return null;
+  });
+}
+
+// Only used if tickets are kept in Zendesk.
+export function handleZendeskEvent({ id, type, detail }) {
+  if (helpdesk.name !== 'zendesk') return 'ignored';
+  return processOnce({ source: helpdesk.name, eventId: id }, { type, ticketId: detail.id }, async () =>
+    (await syncTicket(detail.id)) === 'ignored' ? 'Not about a late delivery' : null,
+  );
 }

@@ -13,6 +13,15 @@ const ZENDESK_PUBLIC_TEST_SECRET = 'dGhpc19zZWNyZXRfaXNfZm9yX3Rlc3Rpbmdfb25seQ==
 const secret = (minLength) =>
   z.string({ error: 'is missing' }).min(minLength, `must be at least ${minLength} characters`);
 
+// An empty line in .env counts as not set.
+const optional = z.preprocess((value) => value || undefined, z.string().optional());
+const optionalEmail = z.preprocess((value) => value || undefined, z.email('must be an email address').optional());
+// Each group is all or none.
+const GROUPS = [
+  ['BREVO_API_KEY', 'BREVO_SENDER_EMAIL', 'BREVO_REPLY_DOMAIN', 'BREVO_WEBHOOK_SECRET'],
+  ['ZENDESK_SUBDOMAIN', 'ZENDESK_CLIENT_ID', 'ZENDESK_CLIENT_SECRET'],
+];
+
 const envSchema = z.object({
   NODE_ENV: z.string().default('development'),
   MONGODB_URI: z
@@ -31,6 +40,30 @@ const envSchema = z.object({
   QSTASH_CURRENT_SIGNING_KEY: secret(16),
   QSTASH_NEXT_SIGNING_KEY: secret(16),
   ANTHROPIC_API_KEY: secret(16),
+  // Without these, customer emails are only pretend.
+  BREVO_API_KEY: optional,
+  BREVO_SENDER_EMAIL: optionalEmail,
+  BREVO_SENDER_NAME: z.preprocess((value) => value || undefined, z.string().max(70).default('Delivery updates')),
+  BREVO_REPLY_DOMAIN: z.preprocess(
+    (value) => value || undefined,
+    z.string().toLowerCase().regex(/^([a-z0-9-]+\.)+[a-z]{2,}$/, 'must be a domain, such as reply.example.com').optional(),
+  ),
+  BREVO_WEBHOOK_SECRET: z.preprocess((value) => value || undefined, secret(32).optional()),
+  // While testing: every email goes here instead of to the customer.
+  EMAIL_TEST_TO: optionalEmail,
+  // Only to keep tickets in Zendesk instead of our own desk.
+  ZENDESK_SUBDOMAIN: z.preprocess(
+    (value) => value || undefined,
+    z.string().regex(/^[a-z0-9][a-z0-9-]*$/i, 'must be only the part before .zendesk.com').optional(),
+  ),
+  ZENDESK_CLIENT_ID: optional,
+  ZENDESK_CLIENT_SECRET: optional,
+}).superRefine((values, ctx) => {
+  const missing = GROUPS.flatMap((group) => {
+    const empty = group.filter((key) => !values[key]);
+    return empty.length === group.length ? [] : empty;
+  });
+  for (const key of missing) ctx.addIssue({ code: 'custom', path: [key], message: 'is missing' });
 });
 
 const result = envSchema.safeParse(process.env);

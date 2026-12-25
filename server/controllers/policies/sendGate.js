@@ -1,22 +1,38 @@
 import { inCheckedLanguage, quietUntil } from './contactRules.js';
-import { localDate, newEtaOf } from './delayRules.js';
+import { findDelay, localDate, newEtaOf } from './delayRules.js';
 import { checkFinalText } from './factCheck.js';
 
-const READY_STAGE = { delay_update: 'ready_to_send', holding: 'awaiting_approval' };
-// A message is saved a moment before its case moves on, so it can get here early.
-const EARLY_STAGES = { delay_update: ['investigated', 'awaiting_approval'], holding: ['investigated'] };
+// These end a case, for a customer who was told about a delay that is now over.
+export const FINAL_MESSAGES = ['delivered', 'back_on_track'];
 
-const cancel = (reason, nextStage) => ({ action: 'cancel', reason, nextStage });
+const READY_STAGE = {
+  delay_update: 'ready_to_send',
+  holding: 'awaiting_approval',
+  delivered: 'notified',
+  back_on_track: 'notified',
+};
+// A message is saved a moment before its case moves on, so it can get here early.
+const EARLY_STAGES = { delay_update: ['investigated', 'awaiting_approval'], holding: ['investigated'], delivered: [], back_on_track: [] };
+
+const cancel = (reason, next) => ({ action: 'cancel', reason, ...next });
 const hold = (reason) => ({ action: 'hold', reason });
+
+// The date the text must give, and no other. Null means it may not give one.
+function etaFor(type, shipment, today) {
+  if (type === 'delay_update') return newEtaOf(shipment, today);
+  return type === 'back_on_track' ? shipment.etaDate : null;
+}
 
 // The last check before a customer hears anything. Everything passed in must be
 // freshly read. Answers with one of:
 //   send    { text }
 //   wait    { until }      quiet hours; checked again then
 //   hold    stays in the outbox and is tried again by the scheduled check
-//   cancel  { nextStage }  no longer right to send
-export function checkMessage({ message, delayCase, shipment, customer, order, settings, comments, sentCount, now }) {
+//   cancel  { nextStage, close }  no longer right to send; the case may move or close
+export function checkMessage({ message, delayCase, shipment, customer, order, settings, sentCount, now }) {
   const { messageType: type, payload } = message;
+  const { timeZone } = customer;
+  const isFinal = FINAL_MESSAGES.includes(type);
 
   if (settings.offSwitch) return hold('The off switch is on');
 
@@ -27,20 +43,24 @@ export function checkMessage({ message, delayCase, shipment, customer, order, se
   if (type === 'holding' && settings.pilotMode) return cancel('Holding messages are off during the pilot');
   if (EARLY_STAGES[type].includes(delayCase.stage)) return hold('The case is not ready yet');
   if (delayCase.stage !== READY_STAGE[type]) return cancel('No longer needed');
-  if (comments.some((c) => c.public && c.author !== 'agent')) {
-    return cancel('Staff or the customer have already written on the ticket', 'with_staff');
-  }
+
+  const isLate = Boolean(findDelay(shipment, { now, timeZone, silentParcelHours: settings.silentParcelHours }));
+  if (isLate === isFinal) return cancel(isLate ? 'The parcel is late again' : 'The parcel is no longer late');
+  if (isFinal && (type === 'delivered') !== (shipment.status === 'delivered')) return cancel('The parcel has moved on');
+  if (type === 'back_on_track' && payload.etaVersion !== shipment.etaVersion) return cancel('The date has changed');
 
   const { text, language } = inCheckedLanguage(payload, settings);
-  const eta = type === 'holding' ? null : newEtaOf(shipment, localDate(now, customer.timeZone));
+  const eta = etaFor(type, shipment, localDate(now, timeZone));
   const problems = checkFinalText({ text, language, orderNumber: order.orderNumber, firstName: customer.firstName, eta });
-  if (problems.length) return cancel(problems.join('; '), 'with_staff');
+  if (problems.length) return cancel(problems.join('; '), { nextStage: 'with_staff' });
 
-  // Contact rules
-  const next = (stage) => (type === 'holding' ? undefined : stage);
+  // Contact rules. A final message that may not be sent still ends the case.
+  const next = (nextStage) => (isFinal ? { close: true } : type === 'delay_update' && { nextStage });
   if (!customer.acceptsUpdates) return cancel('The customer has opted out of updates', next('investigated'));
-  if (sentCount >= settings.maxMessagesPerDelivery) return cancel('The message limit is reached', next('notified'));
-  const until = quietUntil(now, customer.timeZone, settings);
+  if (type !== 'delivered' && sentCount >= settings.maxMessagesPerDelivery) {
+    return cancel('The message limit is reached', next('notified'));
+  }
+  const until = quietUntil(now, timeZone, settings);
   if (until) return { action: 'wait', until, reason: 'Quiet hours' };
 
   return { action: 'send', text };

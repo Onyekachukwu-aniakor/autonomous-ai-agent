@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent) and 8 (safe sending) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents, settings, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. The Zendesk webhook checks signatures, then answers 501 until phase 9. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Zendesk is still the fake one, even on the live site, so no real customer is contacted until phase 9. The client has one status page and no login page yet (phase 10). Empty folders hold a `.gitkeep` until their phase.
+Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent) and 8 (safe sending) are done. Phase 9 (tickets and email) is built, but has only been tested with fake email: Brevo is still to be connected. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents, tickets, settings, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. Brevo's webhooks bring customers' emails, which hand cases to staff. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Email is still fake, even on the live site, so no real customer is contacted until the `BREVO_` settings are added. The client has login, ticket and status pages; approvals and the rest come in phase 10.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -24,6 +24,8 @@ Read both before starting a phase.
 | Load sample data | `npm run seed` (writes to the database in `.env`) | - |
 | Run the parcel check now | `npm run check-now` (uses the server in `SERVER_URL`) | - |
 | Act as the carrier | `npm run simulate -- FAKE1001GB late` (or `delivered`, `cancelled`) | - |
+| Act as a customer writing in | `npm run simulate-ticket -- DEMO-1006 reply` (or `email`) | - |
+| Set up Brevo's webhooks | `npm run connect-brevo -- https://delivery-delay-agent-server.vercel.app` | - |
 | Set the 30-minute schedule | `npm run schedule -- https://delivery-delay-agent-server.vercel.app` | - |
 | Add a staff login | `npm run create-user` (interactive; needs a real terminal) | - |
 
@@ -44,25 +46,25 @@ Add any new required setting from `config/env.js` to the server project before p
 
 ## What this is
 
-An agent that detects delayed deliveries, investigates the cause, opens a Zendesk ticket and updates the customer before they complain. React/Vite client (Tailwind CSS v4, React Router v7, Axios), Express MVC server, MongoDB/Mongoose, LangGraph with Claude, deployed on Vercel. JavaScript, not TypeScript.
+An agent that detects delayed deliveries, investigates the cause, opens a ticket and updates the customer before they complain. React/Vite client (Tailwind CSS v4, React Router v7, Axios), Express MVC server, MongoDB/Mongoose, LangGraph with Claude, deployed on Vercel. JavaScript, not TypeScript.
 
 ## Architecture
 
-Flow: carrier webhook or QStash schedule → delay rules in code → one `DelayCase` per shipment → QStash job → LangGraph run → Zendesk ticket → approval policy → send gate → outbox → public reply on the ticket.
+Flow: carrier webhook or QStash schedule → delay rules in code → one `DelayCase` per shipment → QStash job → LangGraph run → ticket → approval policy → send gate → outbox → public reply on the ticket.
 
 - **`server/controllers/` is an umbrella folder by the user's choice.** It contains `handlers/`, `services/`, `policies/`, `integrations/` and `agent/`. Do not move these to the top level of `server/`. `routes/` and `middleware/` stay separate from it.
 - **Only `handlers/` touches `req`/`res`.** Handlers call the other subfolders, never the reverse, because QStash jobs and the agent reuse the same logic.
 - **Code decides, Claude investigates and drafts.** Delay detection, approval, recipient choice and the send gate are deterministic code. Agent investigation tools are read-only.
-- **Every customer message passes through the send gate and outbox**, including holding messages, backup templates and follow-ups. Nothing else may post a public Zendesk reply.
-- **Zendesk owns tickets and conversations; MongoDB owns everything else.** There is no `Ticket` model: `DelayCase` stores the Zendesk ticket ID. Zendesk sends the customer emails, so there is no separate email service.
-- **Carrier and Zendesk integrations have fake versions** for local development and tests. Zendesk stays fake until phase 9.
+- **Every customer message passes through the send gate and outbox**, including holding messages, backup templates and follow-ups. Nothing else may post a public reply, except staff through `desk.service.js`.
+- **Tickets live in our own database** (`Ticket`), and staff work on them in the dashboard. Brevo only carries email.
+- **Carrier and email have fake versions** for local development and tests. Brevo is used as soon as `BREVO_API_KEY` is set.
 
 ## Detection
 
 - **`checkShipment()` in `delay.service.js` is the only way cases open or close automatically.** The webhook and the schedule both call it. It can run at any time, repeatedly or at once, so keep it that way.
 - **A webhook is only a prompt to look.** The check fetches current tracking from the carrier, so late or out-of-order webhooks do no harm.
 - **`causeRules.js` is a wording-based first guess** used for incident grouping. The agent confirms it. Only weather, backlog and customs can form an incident.
-- **A told customer's case stays open** when the parcel is delivered or back on time, until phase 9 sends the final message.
+- **A told customer's case stays open** when the parcel is delivered or back on time, until the final message is sent. Sending it closes the case.
 - **Locally, `publishJob()` calls the server itself**, because QStash cannot reach localhost. Nothing is retried and there is no schedule locally.
 
 ## The agent
@@ -84,18 +86,34 @@ Graph (`controllers/agent/graph.js`): `load_case` → `investigate` ↔ `use_too
 
 Stages: `investigated` → (`awaiting_approval`) → `ready_to_send` → `notified`. `with_staff` means the agent sends nothing more.
 
-- **`decideNextStep()` in `approval.service.js` routes a finished investigation**, and `sendMessage()` in `outbox.service.js` is the only code that posts a public reply. Both are safe to repeat.
+- **`decideNextStep()` in `approval.service.js` routes a finished investigation**, and `sendMessage()` in `sending.service.js` is the only code that posts a public reply. Both are safe to repeat.
 - **`sendMessage()` asks the carrier again, then runs `checkMessage()` in `sendGate.js`**, a plain function that answers `send`, `wait`, `hold` or `cancel`. Put new sending rules there.
-- **One send at a time per case**, through the `sendingUntil` lock. Before posting, it looks for the same text on the ticket, in case an earlier try was cut off after posting. The real Zendesk version must return comments whose text can still be matched.
+- **One piece of ticket or email work at a time per case**, through `withCaseLock()`. Before posting, it looks for the same text on the ticket, in case an earlier try was cut off after posting.
 - **The holding message is saved in the outbox when an approval opens**, dated for the time limit. The gate cancels it if staff answer first. It is never created in pilot mode.
 - **A parcel that changes withdraws its pending approval** and goes back to the agent. After `notified`, only a new ETA version does this.
 - **The 30-minute check also finishes whatever a crash or lost job left behind** (`continueCases()`, `sendDueMessages()`), so a delayed job is for punctuality only.
 - **Customers get English unless their language is in the `checkedLanguages` setting.** `templateText.js` is copied from `business-rules.md`, and a test compares them.
 - **Edited messages are checked by `checkFinalText()`** when staff approve them and again in the gate.
 
+## Tickets and email
+
+- **`closeCase()` and `takeOver()` in `closing.service.js` are the only ways to close a case or give it to staff.**
+- **`ticketDue` on a case means its ticket needs work.** The `update-ticket` job opens the ticket, adds a note or solves it, and the 30-minute check queues any that were missed.
+- **`syncTicket()` reads the ticket fresh and applies it to the case**, so order and repeats do not matter. The 30-minute check and `sendMessage()` do the same, in case an event was lost.
+- **`ownDesk.js` stores tickets and sends their emails.** A public comment is saved as `sending` before Brevo is called. If the answer is lost, `settle()` asks Brevo whether that key was sent. Comments that did not go out are hidden from the agent's rules.
+- **`refused` on a Brevo error means certainly not sent.** Anything else, such as a timeout, means we do not know.
+- **Each ticket has a secret reply address** (`replyKey`), which is how a reply finds its ticket. Never show it to staff pages or log it.
+- **`inbox.service.js` handles what Brevo tells us:** customers' emails, and emails that bounced or were marked as spam.
+- **Brevo does not sign webhooks.** It sends back `BREVO_WEBHOOK_SECRET` as a bearer token, checked before the body is read.
+- **`desk.service.js` is what staff do.** A reply takes the case over before it is sent. The page makes a `requestId` for each message, so a double click sends one email.
+- **`EMAIL_TEST_TO` sends every email to one address.** Use it whenever Brevo is connected and the data is not from real customers who expect it.
+- **Check in the first real test**, because Brevo's documents are unclear: the `idempotencyKey` spelling, whether inbound webhooks carry the bearer token, whether Brevo sends a failed webhook again, and whether the plan includes inbound email.
+- The case closes before its ticket is solved. That is how a ticket solved by staff is told apart from one solved by the agent.
+- **Zendesk is an unused alternative** (`integrations/helpdesk/zendesk.js`, `connect-zendesk`, `/api/webhooks/zendesk`). It takes over from our own desk if `ZENDESK_SUBDOMAIN` is set, but was never tried with a real account, and the ticket pages do not show its tickets.
+
 ## Alerts
 
-`raiseAlert()` keeps one open alert per key and counts repeats; most clear themselves when the problem goes away. QStash reports jobs that failed every try to `/api/jobs/failed`. `/api/health/monitor` is public and names problem types only. `.github/workflows/monitor.yml` calls it every 2 hours, and GitHub emails the owner when it fails; that is the only thing that notices a stopped schedule. Changes to the schedule itself need `npm run schedule` again.
+`raiseAlert()` keeps one open alert per key and counts repeats; most clear themselves when the problem goes away. `email_down` is separate from `helpdesk_down`, because tickets can be read while email fails. QStash reports jobs that failed every try to `/api/jobs/failed`. `/api/health/monitor` is public and names problem types only. `.github/workflows/monitor.yml` calls it every 2 hours, and GitHub emails the owner when it fails; that is the only thing that notices a stopped schedule. Changes to the schedule itself need `npm run schedule` again.
 
 ## Data conventions
 
@@ -104,7 +122,7 @@ Stages: `investigated` → (`awaiting_approval`) → `ready_to_send` → `notifi
 - **Unique indexes enforce the idempotency rules.** Create the record and handle error code 11000; do not check first and then create.
 - **A new model must be imported in `models/index.js`**, or `buildIndexes()` will miss it.
 - **Read settings with `Settings.load()`**, never hard-code a limit from `business-rules.md`.
-- **Import integrations from their `index.js`**, never the fake directly (seeding and tests excepted). The fake Zendesk allows duplicate tickets on purpose, as the real one does.
+- **Import integrations from their `index.js`**, never the fake directly (seeding and tests excepted). 
 - **`scripts/sampleData.js` gives each parcel an `expected` delay result**, for checking the phase 6 delay rules.
 
 ## Security conventions
@@ -122,13 +140,12 @@ Stages: `investigated` → (`awaiting_approval`) → `ready_to_send` → `notifi
 - **No in-process workers, timers or in-memory state on the server.** Vercel functions are short-lived (300s on the free plan). Use QStash for background, delayed and scheduled work, and MongoDB for state.
 - **The server runs in Vercel's Dublin region** (`server/vercel.json`), beside the Atlas database in AWS eu-west-1. Move both together.
 - **`server/server.js` is the only entry file.** Vercel also detects `app.js`, `index.js` and their `src/` equivalents, so do not add those.
-- **Signature-checked routes need the raw body.** Keep the carrier, Zendesk and QStash routes above `express.json()` in `server.js`.
+- **Signature-checked routes need the raw body.** Keep the webhook and QStash routes above `express.json()` in `server.js`.
 - **The client calls `/api/*` on its own domain**, which `client/vercel.json` forwards to the server. This keeps the JWT cookie first-party. Locally, the Vite dev proxy does the same job. All requests go through the shared Axios instance in `client/src/api/` with `baseURL: "/api"`, never a hard-coded server URL.
 - **Tailwind is v4:** use the `@tailwindcss/vite` plugin, `@import "tailwindcss"` and `@theme` in `index.css`. Do not add `tailwind.config.js`, a PostCSS config or `@tailwind` directives from v3 guides.
 - **React Router is pinned to v7:** install `react-router@7`, because a plain install gets v8, which needs Node 22.22 and this machine has 22.19. Import from `react-router`, not `react-router-dom`, so a later move to v8 is easier.
 - **LangGraph reruns a node from its start after `interrupt()`.** Keep side effects out of any node that pauses, or place them after the interrupt.
 - **Retries are normal.** Webhooks and QStash can deliver more than once, so every side effect needs the idempotency key listed in `project-scope.md`.
-- **Ignore Zendesk webhooks caused by the agent's own user**, or updates will loop.
 
 ## Claude API settings
 

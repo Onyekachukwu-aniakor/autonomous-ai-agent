@@ -4,7 +4,9 @@ import { clearAlert, jobAlertKey, raiseAlert, recordCheckFinished } from '../ser
 import { continueCases, decideNextStep } from '../services/approval.service.js';
 import { checkShipmentPage } from '../services/delay.service.js';
 import { investigateCase } from '../services/investigation.service.js';
-import { sendDueMessages, sendMessage } from '../services/outbox.service.js';
+import { publishTicketUpdate, sendDueMessages } from '../services/outbox.service.js';
+import { sendMessage } from '../services/sending.service.js';
+import { queueDueTickets, syncOpenTickets, updateTicket } from '../services/ticket.service.js';
 
 export async function checkShipments(req, res) {
   const { after } = req.valid.body;
@@ -13,7 +15,9 @@ export async function checkShipments(req, res) {
 
   // Once per check: pick up anything a crash or a lost job left behind.
   if (!after) {
+    await syncOpenTickets(); // first, in case staff or the customer have written
     await continueCases();
+    await queueDueTickets();
     await sendDueMessages();
   }
 
@@ -37,6 +41,7 @@ export async function runInvestigation(req, res) {
   const { caseId } = req.valid.body;
   const result = await investigateCase(caseId);
   const nextStep = await decideNextStep(caseId);
+  if (result === 'investigated') await publishTicketUpdate({ _id: caseId });
   await clearAlert(jobAlertKey('investigate-case', { caseId }));
   res.json({ result, nextStep });
 }
@@ -45,6 +50,13 @@ export async function runSendMessage(req, res) {
   const { messageId } = req.valid.body;
   const result = await sendMessage(messageId);
   await clearAlert(jobAlertKey('send-message', { messageId }));
+  res.json({ result });
+}
+
+export async function runUpdateTicket(req, res) {
+  const { caseId } = req.valid.body;
+  const result = await updateTicket(caseId);
+  await clearAlert(jobAlertKey('update-ticket', { caseId }));
   res.json({ result });
 }
 

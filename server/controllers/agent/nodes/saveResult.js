@@ -33,6 +33,7 @@ export async function saveResult({ caseId, facts, finding, draft }) {
         ...cause,
         stage: 'investigated',
         investigation: { summary, source, at: new Date() },
+        ticketDue: new Date(),
         ...(draft && { draft: await fillDraft(draft, facts, before) }),
       },
       // A parcel with a different problem should not share the incident's story.

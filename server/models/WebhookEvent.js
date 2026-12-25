@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 const webhookEventSchema = new mongoose.Schema(
   {
-    source: { type: String, required: true }, // for example 'fake-carrier' or 'zendesk'
+    source: { type: String, required: true }, // for example 'fake-carrier' or 'email'
     eventId: { type: String, required: true },
     payload: { type: mongoose.Schema.Types.Mixed, required: true },
     status: { type: String, enum: ['received', 'processed', 'ignored', 'failed'], default: 'received' },
