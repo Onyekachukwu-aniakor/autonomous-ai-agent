@@ -2,9 +2,11 @@ name: Monitor
 
 # Asks the live server whether anything needs attention. A stopped schedule cannot
 # report itself, so this runs outside it. If a run fails, GitHub emails the owner.
+# GitHub skips many scheduled runs when it is busy, so this asks for far more than
+# it needs. UptimeRobot, set up as in README.md, is the one to rely on.
 on:
   schedule:
-    - cron: '17 */2 * * *'
+    - cron: '13,43 * * * *'
   workflow_dispatch:
 
 permissions: {}

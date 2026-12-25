@@ -52,7 +52,7 @@ export default function Ticket() {
             <h1 className="text-xl font-semibold">{data.ticket.subject}</h1>
             <Badge status={data.ticket.status} />
           </div>
-          <p className="text-slate-600">{data.ticket.requester.name} ({data.ticket.requester.email})</p>
+          <p className="text-slate-600">{data.ticket.requester.name} ({data.ticket.requester.email}){data.ticket.customer && <>. <Link to={`/customers/${data.ticket.customer}`} className="text-brand underline">Customer details</Link></>}</p>
           {data.case && <OrderDetails details={data.case} />}
           <ol className="my-6 space-y-3">
             {data.ticket.comments.map((comment) => <Comment key={comment._id} comment={comment} customer={data.ticket.requester.name} />)}

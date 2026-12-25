@@ -54,6 +54,7 @@ export default function Layout() {
                 <MenuLink to="/approvals" count={data?.approvals} countLabel="waiting">Approvals</MenuLink>
                 <MenuLink to="/tickets" count={data?.tickets} countLabel="need a reply">Tickets</MenuLink>
                 <MenuLink to="/cases">Cases</MenuLink>
+                <MenuLink to="/customers">Customers</MenuLink>
                 <MenuLink to="/incidents">Incidents</MenuLink>
                 <MenuLink to="/results">Results</MenuLink>
                 <MenuLink to="/settings">Settings</MenuLink>

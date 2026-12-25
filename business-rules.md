@@ -59,7 +59,8 @@ A cause is only clear when a carrier event supports it. Otherwise it is `Unknown
 - **Channel:** email, sent through Resend. Each ticket has its own private reply address, so an answer always reaches the right ticket.
 - **Quiet hours:** 9pm to 8am **(setting)**, in the customer's time zone. Messages wait until 8am and are checked again before sending.
 - **Limit:** 3 messages per delivery **(setting)**. The final "delivered" message does not count. At the limit, a further delay is not announced.
-- **Preferences:** if a customer has opted out of updates, the ticket is still created for staff but no message is sent.
+- **Preferences:** if a customer has opted out of updates, the ticket is still created for staff but no message is sent. Any staff member can stop or start a customer's updates on their page, which shows who did it and when. Stopping them also withdraws a message waiting for approval. Staff can still reply to the customer.
+- **Corrected details:** staff can correct a customer's name, email, language and time zone. A new email address also applies to their existing tickets. Messages already written are not changed.
 - **Language:** the customer's saved language, or English if there is none or no checked translation.
 - **Off switch:** when on, no customer messages are sent. Investigation and private notes continue, and staff can still answer customers themselves.
 - **Email that does not arrive, or is marked as spam:** staff take over the case. If nothing else reached the customer, they no longer count as told.

@@ -11,6 +11,7 @@ import alertRoutes from './routes/alert.routes.js';
 import approvalRoutes from './routes/approval.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import caseRoutes from './routes/case.routes.js';
+import customerRoutes from './routes/customer.routes.js';
 import healthRoutes from './routes/health.routes.js';
 import incidentRoutes from './routes/incident.routes.js';
 import jobRoutes from './routes/job.routes.js';
@@ -39,6 +40,7 @@ app.use('/api/auth', authRoutes);
 // Checked here rather than in each route file, so a new route cannot forget it.
 const staffOnly = [requireDatabase, requireAuth];
 app.use('/api/cases', staffOnly, caseRoutes);
+app.use('/api/customers', staffOnly, customerRoutes);
 app.use('/api/approvals', staffOnly, approvalRoutes);
 app.use('/api/alerts', staffOnly, alertRoutes);
 app.use('/api/incidents', staffOnly, incidentRoutes);

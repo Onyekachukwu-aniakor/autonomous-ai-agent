@@ -6,7 +6,7 @@ import { useAction } from '../hooks/useAction.js';
 import { CAUSES, LANGUAGES, REASONS } from '../labels.js';
 import { Button, Card, Details, ErrorText, inputStyle } from './ui.jsx';
 
-const RESULT = { approved: 'Approved', rejected: 'Rejected', withdrawn: 'Out of date: the parcel changed or staff took over' };
+const RESULT = { approved: 'Approved', rejected: 'Rejected', withdrawn: 'Out of date: the parcel changed, staff took over or the customer’s updates were stopped' };
 
 function Decision({ approval, orderNumber, onDecided }) {
   const [text, setText] = useState(null); // null until staff choose to edit

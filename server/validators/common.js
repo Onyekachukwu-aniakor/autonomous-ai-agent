@@ -16,3 +16,14 @@ export const email = z
   .toLowerCase()
   .max(254)
   .pipe(z.email('Enter a valid email address'));
+
+export const search = z.string().trim().min(2, 'Search for at least 2 characters').max(100).optional();
+
+export const timeZone = z.string().refine((value) => {
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}, 'Use a time zone such as Europe/London');

@@ -36,6 +36,17 @@ You need Node.js 22 (22.13 or newer), a MongoDB Atlas connection string and an A
 
 To send real email, add the `RESEND_` settings described in `server/.env.example`, then run `npm run connect-resend` with the server's public address. Set `EMAIL_TEST_TO` first, so that test emails come only to you.
 
+## Get an email when something stops
+
+The live server reports its own problems, but something outside has to ask it. GitHub does this, though it often skips runs, so also set up [UptimeRobot](https://uptimerobot.com). Its free plan checks every 5 minutes.
+
+1. Create a free account and confirm your email address.
+2. Add a new monitor of the type HTTP(s).
+3. Use this URL: `https://delivery-delay-agent-server.vercel.app/api/health/monitor`
+4. Keep the 5-minute interval, tick your email address for alerts, and save.
+
+It shows "Up" while all is well. "Down" means the server cannot be reached or there is an open problem: open the Status page in the dashboard to see which. It goes back to "Up" once the problem is cleared.
+
 ## Documents
 
 - [project-scope.md](project-scope.md): goal, architecture and phases

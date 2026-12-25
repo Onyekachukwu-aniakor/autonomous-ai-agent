@@ -6,6 +6,8 @@ import Account from './pages/Account.jsx';
 import Approvals from './pages/Approvals.jsx';
 import Case from './pages/Case.jsx';
 import Cases from './pages/Cases.jsx';
+import Customer from './pages/Customer.jsx';
+import Customers from './pages/Customers.jsx';
 import Incident from './pages/Incident.jsx';
 import Incidents from './pages/Incidents.jsx';
 import Login from './pages/Login.jsx';
@@ -30,6 +32,8 @@ export default function App() {
           <Route path="tickets/:id" element={<Ticket />} />
           <Route path="cases" element={<Cases />} />
           <Route path="cases/:id" element={<Case />} />
+          <Route path="customers" element={<Customers />} />
+          <Route path="customers/:id" element={<Customer />} />
           <Route path="incidents" element={<Incidents />} />
           <Route path="incidents/:id" element={<Incident />} />
           <Route path="results" element={<Results />} />

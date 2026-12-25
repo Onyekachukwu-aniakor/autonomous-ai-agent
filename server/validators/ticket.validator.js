@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { TICKET_STATUSES } from '../models/constants.js';
-import { pageQuery } from './common.js';
+import { pageQuery, search } from './common.js';
 
-export const ticketListQuery = z.strictObject({ ...pageQuery, status: z.enum(TICKET_STATUSES).optional() });
+export const ticketListQuery = z.strictObject({ ...pageQuery, search, status: z.enum(TICKET_STATUSES).optional() });
 
 // requestId is made by the page, so a double click or a retry is sent only once.
 export const commentBody = z.strictObject({

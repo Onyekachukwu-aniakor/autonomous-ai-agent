@@ -21,6 +21,9 @@ const customerSchema = new mongoose.Schema(
       validate: { validator: isTimeZone, message: '{VALUE} is not a time zone' },
     },
     acceptsUpdates: { type: Boolean, default: true },
+    // Who last changed that for the customer, and when.
+    updatesChangedAt: Date,
+    updatesChangedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },
 );

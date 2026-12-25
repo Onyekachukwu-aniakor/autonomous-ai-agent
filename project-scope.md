@@ -15,7 +15,7 @@ Detect when a customer's delivery is delayed, investigate the cause, open a supp
 - Delay detection from carrier webhooks and a scheduled check
 - Investigation by an AI agent
 - Our own support tickets, customer updates and customer replies
-- Staff dashboard for cases, approvals, incidents, metrics and settings
+- Staff dashboard for cases, approvals, customers, incidents, metrics and settings, with search
 - Follow-up messages and automatic ticket closing
 
 **Not included**
@@ -97,8 +97,8 @@ Autonomous AI Agent/
 |  |- src/
 |  |  |- api/                shared Axios instance and API calls
 |  |  |- components/ context/ hooks/
-|  |  |- pages/              Approvals, Tickets, Cases, Incidents, Results,
-|  |  |                      Settings, Staff, Account, Status, Login
+|  |  |- pages/              Approvals, Tickets, Cases, Customers, Incidents,
+|  |  |                      Results, Settings, Staff, Account, Status, Login
 |  |  |- App.jsx             React Router routes
 |  |  |- index.css           Tailwind import and theme
 |  |  '- main.jsx
@@ -116,11 +116,12 @@ Autonomous AI Agent/
 |  |                         verifyResend, verifyZendesk
 |  |- validators/            Zod schemas
 |  |- controllers/           Umbrella for everything controller-related
-|  |  |- handlers/           auth, case, approval, incident, ticket, settings,
-|  |  |                      metrics, webhook, job
+|  |  |- handlers/           auth, case, approval, customer, incident, ticket,
+|  |  |                      settings, metrics, webhook, job
 |  |  |- services/           auth, delay, case, incident, investigation,
 |  |  |                      approval, ticket, outbox, sending, closing,
-|  |  |                      caseLock, alert, followUp, inbox, desk, metrics
+|  |  |                      caseLock, alert, followUp, inbox, desk, metrics,
+|  |  |                      customer, search
 |  |  |- policies/           delayRules, causeRules, factCheck,
 |  |  |                      approvalRules, contactRules, sendGate
 |  |  |- integrations/       carrier, helpdesk, email, qstash (plus fake
@@ -219,12 +220,14 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 |---|---|---|
 | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Log in, log out, current user | Anyone; `me` needs a login |
 | `POST /api/auth/password` | Change your own password | Staff |
-| `GET /api/cases`, `GET /api/cases/:id` | List (filter by status, stage, cause) and view with history | Staff |
+| `GET /api/cases`, `GET /api/cases/:id` | List (filter by status, stage, cause; `search`) and view with history | Staff |
 | `POST /api/cases/:id/take-over` | Stop the agent on one case | Staff |
 | `GET /api/approvals` | List, waiting ones by default | Staff |
 | `POST /api/approvals/:id/decision` | Approve, optionally with edited text, or reject | Staff |
+| `GET /api/customers`, `GET /api/customers/:id` | List (`search`) and view with orders, cases and tickets | Staff |
+| `PATCH /api/customers/:id` | Correct details, or stop and start updates | Staff |
 | `GET /api/incidents`, `GET /api/incidents/:id` | List and view with affected cases | Staff |
-| `GET /api/tickets`, `GET /api/tickets/:id` | List (filter by status) and view with the conversation and order | Staff |
+| `GET /api/tickets`, `GET /api/tickets/:id` | List (filter by status; `search`) and view with the conversation and order | Staff |
 | `POST /api/tickets/:id/replies`, `POST /api/tickets/:id/notes` | Email the customer, or add a private note | Staff |
 | `PATCH /api/tickets/:id/status` | Solve or open again | Staff |
 | `GET /api/alerts`, `POST /api/alerts/:id/resolve` | List problems, open ones by default, and mark one as dealt with | Staff |
@@ -234,7 +237,7 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 | `POST /api/orders` | Add a customer, order and parcel; safe to repeat | Admin |
 | `GET /api/users`, `POST /api/users`, `PATCH /api/users/:id` | List and add staff, change role, reset password, switch off | Admin |
 
-Lists accept `page` and `limit` (20 by default, 100 at most). `GET /api/health/monitor` is public and gives only the types of open problem.
+Lists accept `page` and `limit` (20 by default, 100 at most). `search` needs at least 2 characters and looks at names, emails, order numbers and tracking numbers. `GET /api/health/monitor` is public and gives only the types of open problem.
 
 ## Phases
 

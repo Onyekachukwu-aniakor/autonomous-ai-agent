@@ -126,6 +126,23 @@ export async function addPublicReply(ticketId, body, { author = 'agent', staff, 
   return toTicket(await setEmail(ticketId, comment._id, { status: 'sent', ...sent }, { status: 'pending' }));
 }
 
+// Is an email to this customer on its way right now?
+export const isSendingTo = async (customer) =>
+  Boolean(
+    await Ticket.exists({
+      customer,
+      comments: { $elemMatch: { 'email.status': 'sending', 'email.triedAt': { $gt: new Date(Date.now() - GIVE_UP_MS) } } },
+    }),
+  );
+
+// Replies on existing tickets must go to the customer's new address too. A name the
+// customer wrote themselves, and any other address they wrote from, are left alone.
+export async function updateRequester(customer, before, after) {
+  const fullName = ({ firstName, lastName }) => `${firstName} ${lastName}`;
+  await Ticket.updateMany({ customer, 'requester.name': fullName(before) }, { 'requester.name': fullName(after) }, { timestamps: false });
+  await Ticket.updateMany({ customer, 'requester.email': before.email }, { 'requester.email': after.email }, { timestamps: false });
+}
+
 export async function setStatus(ticketId, status) {
   return toTicket(await update({ _id: ticketId }, { status }));
 }

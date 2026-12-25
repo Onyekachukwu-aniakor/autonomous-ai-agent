@@ -5,14 +5,16 @@ import * as ownDesk from '../integrations/helpdesk/ownDesk.js';
 import { caseSummary, getCase } from './case.service.js';
 import { takeOver } from './closing.service.js';
 import { paginate } from './paginate.js';
+import { ticketFilter } from './search.service.js';
 import { applyTicket, callEmail, caseOfTicket } from './ticket.service.js';
 
 // What staff do with tickets and cases in the dashboard.
 const SHOWN = '-replyKey -comments.requestId -comments.email.key -comments.email.messageId';
 
-export async function listTickets({ page, limit, status }) {
+export async function listTickets({ page, limit, status, search }) {
+  const filter = { ...(status && { status }), ...(search && (await ticketFilter(search))) };
   const [list, waiting] = await Promise.all([
-    paginate(Ticket, { ...(status && { status }) }, { page, limit, sort: { updatedAt: -1, _id: -1 }, select: '-replyKey -comments' }),
+    paginate(Ticket, filter, { page, limit, sort: { updatedAt: -1, _id: -1 }, select: '-replyKey -comments' }),
     Ticket.countDocuments({ status: 'open' }),
   ]);
   return { ...list, waiting };

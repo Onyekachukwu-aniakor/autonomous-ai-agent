@@ -4,6 +4,7 @@ import Approval from '../../models/Approval.js';
 import DelayCase from '../../models/DelayCase.js';
 import Outbox from '../../models/Outbox.js';
 import { paginate } from './paginate.js';
+import { caseFilter } from './search.service.js';
 
 // Enough to recognise a case in a list. Full details come from getCase.
 export const caseSummary = [
@@ -12,8 +13,8 @@ export const caseSummary = [
   { path: 'shipment', select: 'carrier trackingNumber status promisedDate etaDate lastScanAt' },
 ];
 
-export function listCases({ page, limit, ...filter }) {
-  return paginate(DelayCase, filter, { page, limit, populate: caseSummary });
+export async function listCases({ page, limit, search, ...filter }) {
+  return paginate(DelayCase, { ...filter, ...(search && (await caseFilter(search))) }, { page, limit, populate: caseSummary });
 }
 
 export async function getCase(id) {
