@@ -323,14 +323,14 @@ describe('the holding message', () => {
 });
 
 describe('failures reach staff', () => {
-  it('reports Brevo being down once, keeps the message, and clears the alert after recovery', async () => {
+  it('reports Resend being down once, keeps the message, and clears the alert after recovery', async () => {
     const { id } = await lateCase();
     await decideNextStep(id);
-    const down = vi.spyOn(FakeEmail, 'findOneAndUpdate').mockRejectedValue(new Error('503 from Brevo'));
+    const down = vi.spyOn(FakeEmail, 'findOneAndUpdate').mockRejectedValue(new Error('503 from Resend'));
     await expect(send()).rejects.toThrow('503');
     await expect(send()).rejects.toThrow('503');
     expect(await Alert.find().lean()).toMatchObject([{ type: 'email_down', status: 'open', count: 2 }]);
-    expect(await message()).toMatchObject({ status: 'pending', attempts: 2, reason: '503 from Brevo' });
+    expect(await message()).toMatchObject({ status: 'pending', attempts: 2, reason: '503 from Resend' });
 
     down.mockRestore();
     expect(await send()).toBe('sent');

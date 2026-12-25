@@ -16,10 +16,13 @@ describe('environment settings', () => {
     await expect(import('../config/env.js')).rejects.toThrow(name);
   });
 
-  it('needs all of the Brevo settings or none', async () => {
+  it('needs the other Resend settings before it sends real email', async () => {
     vi.resetModules();
-    vi.stubEnv('BREVO_API_KEY', 'key');
-    await expect(import('../config/env.js')).rejects.toThrow('BREVO_WEBHOOK_SECRET is missing');
+    vi.stubEnv('RESEND_API_KEY', 'key'); // enough for connect-resend
+    expect((await import('../config/env.js')).env.RESEND_API_KEY).toBe('key');
+    vi.resetModules();
+    vi.stubEnv('RESEND_SENDER_EMAIL', 'hello@shop.test');
+    await expect(import('../config/env.js')).rejects.toThrow('RESEND_WEBHOOK_SECRET is missing; RESEND_REPLY_DOMAIN is missing');
   });
 
   it('rejects a bad MONGODB_URI without printing its value', async () => {

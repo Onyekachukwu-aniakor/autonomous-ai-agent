@@ -1,5 +1,5 @@
 import { AppError } from '../../config/errors.js';
-import { handleDeliveryEvent, handleIncomingEmails } from '../services/inbox.service.js';
+import { handleEmailEvent } from '../services/inbox.service.js';
 import { handleCarrierEvent, handleZendeskEvent } from '../services/webhook.service.js';
 
 export async function carrierWebhook(req, res) {
@@ -16,10 +16,6 @@ export async function zendeskWebhook(req, res) {
   }
 }
 
-export async function incomingEmails(req, res) {
-  res.json({ results: await handleIncomingEmails(req.valid.body.items) });
-}
-
-export async function deliveryEvent(req, res) {
-  res.json({ result: await handleDeliveryEvent(req.valid.body) });
+export async function emailWebhook(req, res) {
+  res.json({ result: await handleEmailEvent(req.valid.body) });
 }

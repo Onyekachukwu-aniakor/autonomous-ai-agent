@@ -56,7 +56,7 @@ A cause is only clear when a carrier event supports it. Otherwise it is `Unknown
 
 ## 4. Contacting customers
 
-- **Channel:** email, sent through Brevo. Each ticket has its own private reply address, so an answer always reaches the right ticket.
+- **Channel:** email, sent through Resend. Each ticket has its own private reply address, so an answer always reaches the right ticket.
 - **Quiet hours:** 9pm to 8am **(setting)**, in the customer's time zone. Messages wait until 8am and are checked again before sending.
 - **Limit:** 3 messages per delivery **(setting)**. The final "delivered" message does not count. At the limit, a further delay is not announced.
 - **Preferences:** if a customer has opted out of updates, the ticket is still created for staff but no message is sent.
@@ -176,7 +176,7 @@ Staff see an English version beside every message in another language, so they c
 - **Delivered before any message was sent:** close the case without contacting the customer.
 - **Back on time:** if the latest ETA is no longer late, send the back on track message only if the customer was already told about the delay. Then solve the ticket and close the case. A later slip opens a new case. While the carrier gives no date, wait instead of sending this message.
 - **Cancelled or returned:** close the case and send nothing. If a ticket exists, add a private note and solve it.
-- **Customer replies, or writes a new email about the delay:** staff take over, and the agent sends nothing more on that case. Out-of-office answers do not count: they are kept as a note. New emails are matched by the customer's address, if written after the delay was found. Emails from anyone else become a ticket for staff; spam does not. One email covers all of that customer's late parcels.
+- **Customer replies, or writes a new email about the delay:** staff take over, and the agent sends nothing more on that case. Out-of-office answers do not count: they are kept as a note. New emails are matched by the customer's address, if written after the delay was found. Emails from anyone else become a ticket for staff. So does one whose address may be forged, with a warning, and it does not stop the agent. One email covers all of that customer's late parcels.
 - **Staff reply to the customer:** staff take over. A private note does not change anything.
 - **Solved by staff in the dashboard:** close the case. It is not reopened for the same delay, only if the ETA changes again.
 
@@ -188,5 +188,5 @@ These limits are starting points. The person responsible for data protection mus
 
 - **Closed cases:** 12 months after closing, remove the customer's name, email and message text. Keep the anonymous figures for reporting.
 - **Raw webhook data:** delete after 30 days.
-- **Deletion requests:** an admin can remove one customer's personal data. This includes their tickets, and their data in Brevo must be deleted too.
+- **Deletion requests:** an admin can remove one customer's personal data. This includes their tickets, and their data in Resend must be deleted too.
 - **Claude:** send only what the investigation needs, never the customer's name, email address, order number or tracking number. The system fills in the name and order number afterwards.

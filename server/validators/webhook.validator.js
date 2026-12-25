@@ -14,35 +14,23 @@ export const carrierEventBody = z.looseObject({
   trackingNumber: z.string().min(1).max(100),
 });
 
-const mailbox = z.object({ Address: z.string().max(320), Name: z.string().nullish() });
 const text = z.string().nullish();
+const addresses = z.array(z.string()).nullish();
 
-// Brevo sends one or more emails at once, with more fields than we need.
-export const incomingEmailsBody = z.object({
-  items: z
-    .array(
-      z.object({
-        Uuid: z.array(z.string()).nullish(),
-        MessageId: text,
-        From: mailbox,
-        To: z.array(mailbox).nullish(),
-        Cc: z.array(mailbox).nullish(),
-        Recipients: z.array(z.string()).nullish(),
-        Subject: text,
-        ExtractedMarkdownMessage: text,
-        RawTextBody: text,
-        Attachments: z.array(z.object({ Name: text })).nullish(),
-        Headers: z.record(z.string(), z.unknown()).nullish(),
-        // Brevo's documents show it both ways.
-        SpamScore: z.number().nullish(),
-        Spam: z.object({ Score: z.number().nullish() }).nullish(),
-      }),
-    )
-    .max(200),
-});
-
-export const deliveryEventBody = z.object({
-  event: z.string().max(50),
-  'message-id': z.string().max(500).optional(),
-  tags: z.array(z.string()).nullish(),
+// Resend sends one event at a time. Which fields are there depends on the type.
+export const emailEventBody = z.object({
+  type: z.string().max(100),
+  data: z.object({
+    email_id: z.string().max(200).optional(),
+    from: text,
+    to: addresses,
+    cc: addresses,
+    bcc: addresses,
+    received_for: addresses,
+    subject: text,
+    attachments: z.array(z.object({ filename: text })).nullish(),
+    tags: z.object({ key: text }).nullish().catch(null),
+    bounce: z.object({ type: text }).nullish(),
+    failed: z.object({ reason: text }).nullish(),
+  }),
 });

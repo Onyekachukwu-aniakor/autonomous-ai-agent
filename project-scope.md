@@ -1,6 +1,6 @@
 # Project Scope: Autonomous Delivery Delay Agent
 
-**Status:** phases 1 to 8 are done. Phase 9 is built and works with fake email; it still needs testing with a real Brevo account. The login and ticket pages of phase 10 are done too.
+**Status:** phases 1 to 8 are done. Phase 9 is built and works with fake email; it still needs testing with a real Resend account. The login and ticket pages of phase 10 are done too.
 
 ## Goal
 
@@ -21,7 +21,7 @@ Detect when a customer's delivery is delayed, investigate the cause, open a supp
 **Not included**
 
 - n8n or other workflow tools
-- An outside helpdesk. Zendesk was replaced by our own tickets and Brevo, because it needs a work email address to sign up
+- An outside helpdesk. Zendesk was replaced by our own tickets and Resend, because it needs a work email address to sign up
 - Opening attachments: only their names are kept
 - SMS or WhatsApp: email first, other channels later
 - Languages other than English, French, Igbo, Hausa and Yoruba: these customers get English
@@ -40,11 +40,11 @@ Detect when a customer's delivery is delayed, investigate the cause, open a supp
 | Database | MongoDB Atlas, Mongoose |
 | AI | LangGraph with Claude Opus (`claude-opus-5-6`) through `@langchain/anthropic` |
 | Agent state | MongoDB checkpointer for LangGraph |
-| Webhooks | Incoming from the carrier and Brevo, received by Express and verified with Node `crypto` |
+| Webhooks | Incoming from the carrier and Resend, received by Express and verified with Node `crypto` |
 | API | REST API built with Express, under `/api` |
 | Queue and schedule | QStash |
 | Tickets | Our own, in MongoDB and the dashboard |
-| Customer email | Brevo, for sending and for replies |
+| Customer email | Resend, for sending and for replies |
 | Authentication | JWT in an `httpOnly` cookie, with staff roles |
 | Validation | Zod |
 | Hosting | Vercel, two projects (client and server) from one GitHub repo |
@@ -80,14 +80,14 @@ Detect when a customer's delivery is delayed, investigate the cause, open a supp
 |   OUTBOX -> public reply on the ticket, once only                        |
 +---------------+---------------------------------------+------------------+
                 v                                       v
-          MongoDB Atlas                              Brevo <------> Customer
+          MongoDB Atlas                              Resend <------> Customer
                 ^                                       |    email / replies
                 '---- webhook (secret token) <----------'
 
  Follow-through: back on track or delivered -> final update -> close ticket
 ```
 
-**Data ownership:** MongoDB holds everything, including tickets and the customer conversation. Brevo only carries the emails, though it keeps its own copies for a time.
+**Data ownership:** MongoDB holds everything, including tickets and the customer conversation. Resend only carries the emails, though it keeps its own copies for a time.
 
 ## Folder structure
 
@@ -113,7 +113,7 @@ Autonomous AI Agent/
 |  |- routes/                URLs only
 |  |- middleware/            auth, role, validate, database, error,
 |  |                         signature, verifyCarrier, verifyQstash,
-|  |                         verifyBrevo, verifyZendesk
+|  |                         verifyResend, verifyZendesk
 |  |- validators/            Zod schemas
 |  |- controllers/           Umbrella for everything controller-related
 |  |  |- handlers/           auth, case, approval, incident, ticket, settings,
@@ -189,8 +189,8 @@ A message held during quiet hours goes through these checks again before it is s
 | Agent run | Case ID + a key for the facts it is based on | Paying for the same investigation twice |
 | Ticket created | Case ID, stored as `externalId` | Duplicate tickets |
 | Message sent | Case ID + message type + ETA version | Duplicate messages |
-| Email handed to Brevo | A random key saved before sending | Sending again when Brevo's answer is lost |
-| Customer email received | Brevo's ID for the email | Adding it twice |
+| Email handed to Resend | A random key saved before sending | Sending again when Resend's answer is lost |
+| Customer email received | Resend's ID for the email | Adding it twice |
 | Staff reply or note | An ID made by the page | Double clicks |
 
 The ETA version allows a new update if the delivery slips again. Outgoing actions are saved in the outbox before they are sent, so a crash cannot silently lose one.
@@ -200,7 +200,7 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 | Route | Caller | Check |
 |---|---|---|
 | `/api/webhooks/carrier` | Carrier | HMAC of the raw body |
-| `/api/webhooks/brevo/*` | Brevo | Secret token (Brevo does not sign its webhooks) |
+| `/api/webhooks/resend` | Resend | Signature |
 | `/api/webhooks/zendesk` | Zendesk, if ever used | Zendesk webhook signature |
 | `/api/jobs/*` | QStash | QStash signature |
 | Other `/api/*` routes | Staff | JWT cookie and role check (login is public) |
@@ -245,7 +245,7 @@ Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in 
 | 6 | Detection | Webhook, schedule, QStash, idempotency, incident grouping, closing cancelled, returned and back-on-time cases | Each late parcel opens one case, and every case can close |
 | 7 | AI agent | LangGraph, Claude, tools, backup template, drafts in the customer's language with an English version for staff | It finds the cause and drafts an update |
 | 8 | Safe sending | Approvals, time limit, off switch, outbox, contact rules, backup messages in French, Igbo, Hausa and Yoruba, staff alerts when the schedule stops, a job fails or email is down | One delay gives one message, and staff hear about failures |
-| 9 | Tickets and email | Our own tickets, Brevo, replies, matching new customer emails to cases, bounced emails, follow-through, auto-close | The full flow works with real email |
+| 9 | Tickets and email | Our own tickets, Resend, replies, matching new customer emails to cases, bounced emails, follow-through, auto-close | The full flow works with real email |
 | 10 | Dashboard | Login and tickets (done), cases, approvals, incidents, settings, staff (including changing your own password), cost, success measure | Staff can handle a case fully |
 | 11 | Testing | Duplicates, outages, attacks, about 30 delay cases, customer data time limits and deletion | The agent meets the quality bar |
 | 12 | Pilot | Paid Vercel plan, real carrier, orders from the real shop, separate live database with backups, staff approve everything | Staff trust the results |
@@ -255,8 +255,9 @@ Lists accept `page` and `limit` (20 by default, 100 at most). Metrics arrive in 
 
 - **Node.js:** 22.13 or newer (developed on 22.19). React Router stays on v7 because v8 needs Node 22.22.
 - **Vercel:** functions stop after 300 seconds on the free plan and 800 on Pro. There is no always-on worker, so QStash calls the server and agent runs must be able to resume.
-- **Brevo:** needs a verified sending domain, and a separate subdomain with two MX records for replies. Emails are only pretend until its settings are added. Still to confirm: that the plan includes receiving email, and its daily sending limit.
-- **Lost replies:** Brevo's documents do not say whether it sends a failed webhook again. If it does not, a reply that arrives while the server is down is missing from the ticket.
+- **Resend:** the free plan allows 100 emails a day and 3,000 a month, sent and received together. The sending domain is verified. Receiving still has to be tested, on the free `resend.app` address or a subdomain. Emails are only pretend until its settings are added.
+- **Lost replies:** Resend tries a failed webhook again for about 27 hours. A reply is missed only if the server is down for longer, and it can still be sent again from Resend's website.
+- **Spam:** Resend gives no spam score, so spam to the reply domain can become tickets. Only automatic emails are ignored.
 - **Claude:** API usage is billed separately from a claude.ai subscription. Opus 5.6 requires 30-day data retention, so avoid sending customer data the agent does not need.
 
 ## Open decisions

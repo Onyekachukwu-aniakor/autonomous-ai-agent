@@ -2,9 +2,9 @@
 
 An AI agent that notices when a delivery is late, investigates why, opens a support ticket and updates the customer before they need to complain.
 
-**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data), 4 (security), 5 (core API), 6 (detection), 7 (AI agent) and 8 (safe sending) of 13 are done. Phase 9 (tickets and customer email) is built and waiting to be tested with a real Brevo account. Until then emails are only saved, so no real customer is contacted.
+**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data), 4 (security), 5 (core API), 6 (detection), 7 (AI agent) and 8 (safe sending) of 13 are done. Phase 9 (tickets and customer email) is built and waiting to be tested with a real Resend account. Until then emails are only saved, so no real customer is contacted.
 
-**Built with:** React, Vite, Tailwind CSS, Express, MongoDB, LangGraph, Claude and Brevo.
+**Built with:** React, Vite, Tailwind CSS, Express, MongoDB, LangGraph, Claude and Resend.
 
 **Live test version:** https://delivery-delay-agent-client.vercel.app
 
@@ -34,7 +34,7 @@ You need Node.js 22 (22.13 or newer), a MongoDB Atlas connection string and an A
 
 7. Open http://localhost:5173 and log in to see the tickets. The Status page shows whether the server and database are connected.
 
-To send real email, add the `BREVO_` settings described in `server/.env.example`, then run `npm run connect-brevo` with the server's public address. Set `EMAIL_TEST_TO` first, so that test emails come only to you.
+To send real email, add the `RESEND_` settings described in `server/.env.example`, then run `npm run connect-resend` with the server's public address. Set `EMAIL_TEST_TO` first, so that test emails come only to you.
 
 ## Documents
 

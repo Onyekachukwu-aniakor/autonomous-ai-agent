@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent) and 8 (safe sending) are done. Phase 9 (tickets and email) is built, but has only been tested with fake email: Brevo is still to be connected. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents, tickets, settings, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. Brevo's webhooks bring customers' emails, which hand cases to staff. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Email is still fake, even on the live site, so no real customer is contacted until the `BREVO_` settings are added. The client has login, ticket and status pages; approvals and the rest come in phase 10.
+Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent) and 8 (safe sending) are done. Phase 9 (tickets and email) is built, but has only been tested with fake email: Resend is still to be connected. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, incidents, tickets, settings, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. Resend's webhook brings customers' emails, which hand cases to staff. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Email is still fake, even on the live site, so no real customer is contacted until the `RESEND_` settings are added. The client has login, ticket and status pages; approvals and the rest come in phase 10.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -25,7 +25,7 @@ Read both before starting a phase.
 | Run the parcel check now | `npm run check-now` (uses the server in `SERVER_URL`) | - |
 | Act as the carrier | `npm run simulate -- FAKE1001GB late` (or `delivered`, `cancelled`) | - |
 | Act as a customer writing in | `npm run simulate-ticket -- DEMO-1006 reply` (or `email`) | - |
-| Set up Brevo's webhooks | `npm run connect-brevo -- https://delivery-delay-agent-server.vercel.app` | - |
+| Set up Resend's webhook | `npm run connect-resend -- https://delivery-delay-agent-server.vercel.app` | - |
 | Set the 30-minute schedule | `npm run schedule -- https://delivery-delay-agent-server.vercel.app` | - |
 | Add a staff login | `npm run create-user` (interactive; needs a real terminal) | - |
 
@@ -56,8 +56,8 @@ Flow: carrier webhook or QStash schedule → delay rules in code → one `DelayC
 - **Only `handlers/` touches `req`/`res`.** Handlers call the other subfolders, never the reverse, because QStash jobs and the agent reuse the same logic.
 - **Code decides, Claude investigates and drafts.** Delay detection, approval, recipient choice and the send gate are deterministic code. Agent investigation tools are read-only.
 - **Every customer message passes through the send gate and outbox**, including holding messages, backup templates and follow-ups. Nothing else may post a public reply, except staff through `desk.service.js`.
-- **Tickets live in our own database** (`Ticket`), and staff work on them in the dashboard. Brevo only carries email.
-- **Carrier and email have fake versions** for local development and tests. Brevo is used as soon as `BREVO_API_KEY` is set.
+- **Tickets live in our own database** (`Ticket`), and staff work on them in the dashboard. Resend only carries email.
+- **Carrier and email have fake versions** for local development and tests. Resend is used as soon as `RESEND_SENDER_EMAIL` is set.
 
 ## Detection
 
@@ -100,14 +100,15 @@ Stages: `investigated` → (`awaiting_approval`) → `ready_to_send` → `notifi
 - **`closeCase()` and `takeOver()` in `closing.service.js` are the only ways to close a case or give it to staff.**
 - **`ticketDue` on a case means its ticket needs work.** The `update-ticket` job opens the ticket, adds a note or solves it, and the 30-minute check queues any that were missed.
 - **`syncTicket()` reads the ticket fresh and applies it to the case**, so order and repeats do not matter. The 30-minute check and `sendMessage()` do the same, in case an event was lost.
-- **`ownDesk.js` stores tickets and sends their emails.** A public comment is saved as `sending` before Brevo is called. If the answer is lost, `settle()` asks Brevo whether that key was sent. Comments that did not go out are hidden from the agent's rules.
-- **`refused` on a Brevo error means certainly not sent.** Anything else, such as a timeout, means we do not know.
+- **`ownDesk.js` stores tickets and sends their emails.** A public comment is saved as `sending` before Resend is called. If the answer is lost, `settle()` looks for that key among the emails Resend has sent. Comments that did not go out are hidden from the agent's rules.
+- **`refused` on a Resend error means certainly not sent.** Anything else, such as a timeout or a 409, means we do not know. The same key is safe to send again for 24 hours.
 - **Each ticket has a secret reply address** (`replyKey`), which is how a reply finds its ticket. Never show it to staff pages or log it.
-- **`inbox.service.js` handles what Brevo tells us:** customers' emails, and emails that bounced or were marked as spam.
-- **Brevo does not sign webhooks.** It sends back `BREVO_WEBHOOK_SECRET` as a bearer token, checked before the body is read.
+- **`inbox.service.js` handles what Resend tells us:** customers' emails, and emails that bounced or were marked as spam. The webhook has no text, so `getReceivedEmail()` fetches each email. A new email that fails its DMARC check is not linked to a customer, because the address may be forged.
+- **Resend signs webhooks with Svix**, checked in `verifyResend.js`. `connect-resend` creates the webhook and saves its secret in `server/.env`.
+- **`RESEND_REPLY_DOMAIN` must have no other inboxes**, because the agent reads everything sent to it. The user's main domain has real mailboxes elsewhere, so never turn on receiving for it.
 - **`desk.service.js` is what staff do.** A reply takes the case over before it is sent. The page makes a `requestId` for each message, so a double click sends one email.
-- **`EMAIL_TEST_TO` sends every email to one address.** Use it whenever Brevo is connected and the data is not from real customers who expect it.
-- **Check in the first real test**, because Brevo's documents are unclear: the `idempotencyKey` spelling, whether inbound webhooks carry the bearer token, whether Brevo sends a failed webhook again, and whether the plan includes inbound email.
+- **`EMAIL_TEST_TO` sends every email to one address.** Use it whenever Resend is connected and the data is not from real customers who expect it.
+- **Resend's free plan** allows 100 emails a day and 3,000 a month, sent and received together, and one webhook. Sending, repeats and the lookup were tried with a real account; receiving was not.
 - The case closes before its ticket is solved. That is how a ticket solved by staff is told apart from one solved by the agent.
 - **Zendesk is an unused alternative** (`integrations/helpdesk/zendesk.js`, `connect-zendesk`, `/api/webhooks/zendesk`). It takes over from our own desk if `ZENDESK_SUBDOMAIN` is set, but was never tried with a real account, and the ticket pages do not show its tickets.
 

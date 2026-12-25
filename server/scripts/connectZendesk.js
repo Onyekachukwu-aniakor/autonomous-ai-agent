@@ -1,12 +1,11 @@
-import { readFileSync, writeFileSync } from 'node:fs';
 import { env } from '../config/env.js';
 import { api, getOwnUser } from '../controllers/integrations/helpdesk/zendesk.js';
+import { saveToEnv } from './saveToEnv.js';
 
 // Tells the real Zendesk where to send its events, and saves the secret it signs
 // them with in server/.env. Safe to run again.
 const NAME = 'Delivery delay agent';
 const EVENTS = ['ticket.created', 'ticket.comment_added', 'ticket.status_changed'].map((e) => `zen:event-type:${e}`);
-const ENV_FILE = new URL('../.env', import.meta.url);
 
 async function connect(server) {
   const user = await getOwnUser();
@@ -23,10 +22,7 @@ async function connect(server) {
   }
   const { signing_secret: signing } = await api('GET', `/api/v2/webhooks/${webhook.id}/signing_secret`);
 
-  const line = `ZENDESK_WEBHOOK_SECRET=${signing.secret}`;
-  const text = readFileSync(ENV_FILE, 'utf8');
-  const pattern = /^ZENDESK_WEBHOOK_SECRET=.*$/m;
-  writeFileSync(ENV_FILE, pattern.test(text) ? text.replace(pattern, () => line) : `${text.trimEnd()}\n${line}\n`);
+  saveToEnv('ZENDESK_WEBHOOK_SECRET', signing.secret);
   console.log(`Zendesk will send ticket events to ${endpoint}`);
   console.log('The signing secret is saved in server/.env. Copy it to the Vercel server project too.');
 }

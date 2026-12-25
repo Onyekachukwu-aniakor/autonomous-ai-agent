@@ -20,8 +20,8 @@ const commentSchema = new mongoose.Schema({
     type: new mongoose.Schema(
       {
         status: { type: String, enum: ['sending', 'sent', 'failed', 'bounced'], required: true },
-        key: String, // lets Brevo spot a repeat, and lets us find the email there
-        messageId: String,
+        key: String, // lets Resend spot a repeat, and lets us find the email there
+        messageId: String, // Resend's ID for it
         triedAt: Date,
         reason: String,
       },

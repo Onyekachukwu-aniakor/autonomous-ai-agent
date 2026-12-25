@@ -1,86 +1,94 @@
-import { createHash } from 'node:crypto';
 import Customer from '../../models/Customer.js';
 import DelayCase from '../../models/DelayCase.js';
+import { email as provider } from '../integrations/email/index.js';
 import * as ownDesk from '../integrations/helpdesk/ownDesk.js';
 import { takeOver } from './closing.service.js';
-import { addNote, caseOfTicket, syncTicket } from './ticket.service.js';
+import { emailText } from './emailText.js';
+import { addNote, callEmail, caseOfTicket, syncTicket } from './ticket.service.js';
 import { processOnce } from './webhook.service.js';
 
-const MAX_TEXT = 20_000;
-const SPAM_SCORE = 6; // where Brevo's spam checker, rspamd, starts marking emails by default
+const UNREADABLE = '(We could not read this email because the Resend limit was reached. Open it in Resend, or ask the customer to send it again.)';
+const NOT_GENUINE = 'This email may not really be from this address, so it was not linked to any order. Check before you share anything.';
 
 function header(headers, name) {
   const key = Object.keys(headers ?? {}).find((k) => k.toLowerCase() === name);
-  return key ? String([headers[key]].flat()[0]).trim().toLowerCase() : '';
+  return key ? String([headers[key]].flat()[0]).trim() : '';
+}
+
+const addressIn = (from) => (/<([^<>]+)>\s*$/.exec(from)?.[1] ?? from).trim().toLowerCase();
+
+// Only the full header has the sender's name, as in "Ada Obi <ada@example.com>".
+function nameIn(headers) {
+  const name = /^(.*)<[^<>]+>\s*$/.exec(header(headers, 'from'))?.[1].replaceAll('"', '').trim();
+  return name && !name.startsWith('=?') ? name.slice(0, 100) : undefined;
 }
 
 // Out-of-office answers and reports from mail servers.
-function isAutomatic({ From, Headers }) {
-  const auto = header(Headers, 'auto-submitted');
+function isAutomatic({ from, headers }) {
+  const auto = header(headers, 'auto-submitted').toLowerCase();
   return (
     (auto !== '' && auto !== 'no') ||
-    header(Headers, 'x-autoreply') !== '' ||
-    ['auto_reply', 'bulk', 'junk'].includes(header(Headers, 'precedence')) ||
-    /^(mailer-daemon|postmaster)@/i.test(From.Address)
+    header(headers, 'x-autoreply') !== '' ||
+    ['auto_reply', 'bulk', 'junk'].includes(header(headers, 'precedence').toLowerCase()) ||
+    /^(mailer-daemon|postmaster)@/.test(addressIn(from))
   );
 }
 
-function bodyOf({ ExtractedMarkdownMessage, RawTextBody }) {
-  const text = [ExtractedMarkdownMessage, RawTextBody].find((t) => t?.trim())?.trim();
-  if (!text) return '(This email has no text.)';
-  return text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n\n(Shortened)` : text;
+// An email over the limit cannot be fetched, but staff must still hear of it.
+async function fetchEmail(event) {
+  try {
+    return await callEmail(() => provider.getReceivedEmail(event.email_id));
+  } catch (error) {
+    if (error.code !== 'email_above_quota') throw error;
+    return { ...event, text: UNREADABLE };
+  }
 }
 
-async function receive(item, requestId) {
-  const { From, To, Cc, Recipients, Subject, Attachments, SpamScore, Spam } = item;
+async function receive(event) {
+  const requestId = event.email_id;
+  const item = await fetchEmail(event);
   const automatic = isAutomatic(item);
-  const email = { body: bodyOf(item), requestId, attachments: Attachments?.length ? Attachments.map((a) => a.Name || 'file') : undefined };
+  const email = {
+    body: emailText(item),
+    requestId,
+    attachments: item.attachments?.length ? item.attachments.map((a) => a.filename || 'file') : undefined,
+  };
 
-  const addresses = [...(Recipients ?? []), ...[...(To ?? []), ...(Cc ?? [])].map((m) => m.Address)];
-  const replyKey = ownDesk.replyKeyIn(addresses);
-  let ticketId = replyKey && (await ownDesk.addCustomerReply(replyKey, { ...email, automatic }));
-  if (!ticketId) {
-    if (automatic) return 'An automatic email';
-    if ((SpamScore ?? Spam?.Score ?? 0) >= SPAM_SCORE) return 'Looks like spam';
-    const address = From.Address.trim().toLowerCase();
-    const customer = await Customer.findOne({ email: address }).select('_id').lean();
-    ticketId = await ownDesk.createCustomerTicket({
-      ...email,
-      requester: { name: From.Name || address, email: address },
-      customer: customer?._id,
-      subject: Subject?.trim().slice(0, 200) || 'No subject',
-    });
+  const addresses = [item, event].flatMap(({ to, cc, bcc, received_for: receivedFor }) => [to, cc, bcc, receivedFor].flatMap((list) => list ?? []));
+  const replyKey = ownDesk.replyKeyIn(addresses.map(addressIn));
+  const answered = replyKey && (await ownDesk.addCustomerReply(replyKey, { ...email, automatic }));
+  if (answered) {
+    await syncTicket(answered);
+    return null;
   }
-  await syncTicket(ticketId);
+
+  if (automatic) return 'An automatic email';
+  const address = addressIn(item.from);
+  const genuine = item.authentication?.dmarc !== 'fail';
+  const customer = genuine && (await Customer.findOne({ email: address }).select('_id').lean());
+  const ticketId = await ownDesk.createCustomerTicket({
+    ...email,
+    requester: { name: nameIn(item.headers) ?? address, email: address },
+    customer: customer?._id,
+    subject: item.subject?.trim().slice(0, 200) || 'No subject',
+  });
+  // Anyone could write someone else's address, so this must not stop their updates.
+  if (genuine) await syncTicket(ticketId);
+  else await ownDesk.addPrivateNote(ticketId, NOT_GENUINE, { requestId: `${requestId}:note` });
   return null;
 }
 
-// Each email is handled by itself, so one that fails does not hold up the rest.
-// Brevo is told about a failure; emails already done are skipped if it repeats.
-export async function handleIncomingEmails(items) {
-  const results = [];
-  let failure;
-  for (const item of items) {
-    const id = item.Uuid?.[0] ?? item.MessageId ?? createHash('sha256').update(JSON.stringify(item)).digest('hex');
-    try {
-      // Customers' words belong on the ticket only, so they are not stored here.
-      results.push(await processOnce({ source: 'email', eventId: id }, { attachments: item.Attachments?.length ?? 0 }, () => receive(item, id)));
-    } catch (error) {
-      failure = error;
-    }
-  }
-  if (failure) throw failure;
-  return results;
-}
-
 const PROBLEMS = {
-  hard_bounce: 'the address does not exist or refused it',
-  soft_bounce: 'it could not be delivered, for example because the inbox is full',
-  blocked: 'Brevo blocked it, for example because of an earlier bounce or complaint',
-  invalid_email: 'the address is not valid',
-  error: 'Brevo could not send it',
+  'email.bounced': ({ bounce }) =>
+    bounce?.type === 'Permanent'
+      ? 'the address does not exist or refused it'
+      : 'it could not be delivered, for example because the inbox is full',
+  'email.suppressed': () => 'Resend blocked it because of an earlier bounce or complaint',
+  'email.failed': ({ failed }) => `Resend could not send it${failed?.reason ? ` (${failed.reason.replaceAll('_', ' ')})` : ''}`,
 };
 const COMPLAINT = 'The customer marked our email as spam. Please do not email them again without checking.';
+
+export const EMAIL_EVENTS = ['email.received', 'email.complained', ...Object.keys(PROBLEMS)];
 
 // If nothing else reached the customer, they have not been told after all.
 async function forgetNotified(delayCase, ticket) {
@@ -88,19 +96,25 @@ async function forgetNotified(delayCase, ticket) {
   if (!arrived) await DelayCase.updateOne({ _id: delayCase._id }, { $unset: { firstNotifiedAt: 1 } });
 }
 
-export async function handleDeliveryEvent({ event, 'message-id': messageId, tags }) {
-  const problem = PROBLEMS[event];
-  if (!problem && event !== 'spam') return 'ignored';
-  const about = { keys: tags ?? [], messageId };
+async function notDelivered(type, data) {
+  const problem = PROBLEMS[type]?.(data);
+  const about = { key: data.tags?.key, messageId: data.email_id };
+  const ticket = problem ? await ownDesk.markBounced(about, problem) : await ownDesk.reopenForEmail(about);
+  if (!ticket) return 'Not one of our emails';
+  await addNote(ticket, problem ? `An email did not reach the customer: ${problem}.` : COMPLAINT);
+  const delayCase = await caseOfTicket(ticket);
+  if (!delayCase) return null;
+  if (problem) await forgetNotified(delayCase, ticket);
+  await takeOver(delayCase._id);
+  return null;
+}
 
-  return processOnce({ source: 'email-delivery', eventId: `${event}:${messageId ?? tags?.join()}` }, { event, messageId }, async () => {
-    const ticket = problem ? await ownDesk.markBounced(about, problem) : await ownDesk.reopenForEmail(about);
-    if (!ticket) return 'Not one of our emails';
-    await addNote(ticket, problem ? `An email did not reach the customer: ${problem}.` : COMPLAINT);
-    const delayCase = await caseOfTicket(ticket);
-    if (!delayCase) return null;
-    if (problem) await forgetNotified(delayCase, ticket);
-    await takeOver(delayCase._id);
-    return null;
-  });
+// Resend tells us about one email at a time. Customers' words belong on the ticket
+// only, so they are not stored with the event.
+export async function handleEmailEvent({ type, data }) {
+  if (!EMAIL_EVENTS.includes(type) || !data.email_id) return 'ignored';
+  if (type === 'email.received') {
+    return processOnce({ source: 'email', eventId: data.email_id }, { attachments: data.attachments?.length ?? 0 }, () => receive(data));
+  }
+  return processOnce({ source: 'email-delivery', eventId: `${type}:${data.email_id}` }, { type }, () => notDelivered(type, data));
 }

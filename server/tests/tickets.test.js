@@ -1,14 +1,15 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '../config/env.js';
 import { carrier } from '../controllers/integrations/carrier/index.js';
-import { FakeEmail, replyDomain } from '../controllers/integrations/email/fakeEmail.js';
+import { FakeEmail, FakeReceivedEmail, replyDomain } from '../controllers/integrations/email/fakeEmail.js';
 import * as desk from '../controllers/integrations/helpdesk/ownDesk.js';
 import { publishJob } from '../controllers/integrations/qstash/index.js';
 import { decideNextStep } from '../controllers/services/approval.service.js';
 import { createSessionToken } from '../controllers/services/auth.service.js';
 import { checkShipment } from '../controllers/services/delay.service.js';
+import { emailText } from '../controllers/services/emailText.js';
 import { queueDueTickets, syncOpenTickets, updateTicket } from '../controllers/services/ticket.service.js';
 import Alert from '../models/Alert.js';
 import Approval from '../models/Approval.js';
@@ -26,46 +27,57 @@ vi.mock('../controllers/integrations/qstash/index.js', () => ({ publishJob: vi.f
 
 useDatabase();
 
-const SECRET = 'test-brevo-secret-that-is-long-enough';
+const KEY = Buffer.from('a-test-key-for-signing');
+const SECRET = `whsec_${KEY.toString('base64')}`;
 beforeEach(async () => {
   vi.clearAllMocks();
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  env.BREVO_WEBHOOK_SECRET = SECRET;
+  env.RESEND_WEBHOOK_SECRET = SECRET;
   await setSettings({ pilotMode: false, quietHoursStart: '00:00', quietHoursEnd: '00:00' });
 });
 afterEach(() => {
   vi.restoreAllMocks();
-  delete env.BREVO_WEBHOOK_SECRET;
+  delete env.RESEND_WEBHOOK_SECRET;
 });
 
 const ticketOf = async (id) => Ticket.findOne({ externalId: id }).lean();
 const notes = async (id) => (await ticketOf(id)).comments.filter((c) => !c.public).map((c) => c.body);
 
-const brevo = (path, body, token = `Bearer ${SECRET}`) => request(app).post(`/api/webhooks/brevo/${path}`).set('authorization', token).send(body);
-const receive = (...items) => brevo('inbound', { items });
+function resend(body, { id = 'msg_1', time = Math.floor(Date.now() / 1000), key = KEY, ...headers } = {}) {
+  const text = JSON.stringify(body);
+  const signature = createHmac('sha256', key).update(`${id}.${time}.${text}`).digest('base64');
+  const signed = { 'svix-id': id, 'svix-timestamp': String(time), 'svix-signature': `v1,b2xk v1,${signature}`, ...headers };
+  return request(app).post('/api/webhooks/resend').set('content-type', 'application/json').set(signed).send(text);
+}
 const newEmail = (extra = {}) => ({
-  Uuid: [randomUUID()],
-  MessageId: `<${randomUUID()}@mail.test>`,
-  InReplyTo: null,
-  From: { Name: 'Ada', Address: 'ADA@example.org' },
-  To: [{ Address: `support@${replyDomain}`, Name: null }],
-  Recipients: [`support@${replyDomain}`],
-  Subject: 'My parcel',
-  ExtractedMarkdownMessage: 'Where is it?',
-  RawTextBody: 'Where is it?\n> our email',
-  SpamScore: 1.2,
-  Attachments: [],
-  Headers: { Received: ['a', 'b'] },
+  id: randomUUID(),
+  from: 'ADA@example.org',
+  to: [`support@${replyDomain}`],
+  cc: [],
+  received_for: [],
+  subject: 'My parcel',
+  text: 'Where is it?\n\nOn Mon, 4 Jan 2027 at 10:00, Delivery updates <a@shop.test>\nwrote:\n> our email\n>\n',
+  html: null,
+  headers: { from: '"Ada Obi" <ADA@example.org>' },
+  authentication: { spf: 'pass', dkim: 'pass', dmarc: 'pass' },
+  attachments: [],
   ...extra,
 });
+const received = ({ id, from, to, subject, attachments }) => ({ type: 'email.received', data: { email_id: id, from, to, subject, attachments } });
+// Resend's webhook has no text. The email itself is fetched afterwards.
+async function receive(email) {
+  await FakeReceivedEmail.updateOne({ _id: email.id }, { email }, { upsert: true });
+  return resend(received(email));
+}
 // The customer presses "Reply" on the last email they had.
 async function replyEmail(extra = {}) {
   const { replyTo } = await FakeEmail.findOne().sort({ _id: -1 });
-  return newEmail({ Recipients: [replyTo], ...extra });
+  return newEmail({ to: [`Delivery updates <${replyTo}>`], ...extra });
 }
-async function bounce(event = 'hard_bounce', extra = {}) {
+async function bounce(type = 'email.bounced', extra = {}) {
   const { key, messageId } = await FakeEmail.findOne().sort({ _id: -1 });
-  return brevo('events', { event, 'message-id': messageId, tags: [key], email: 'ada@example.org', ...extra });
+  const bounce = type === 'email.bounced' ? { type: 'Permanent' } : undefined;
+  return resend({ type, data: { email_id: messageId, to: ['ada@example.org'], tags: { key }, bounce, ...extra } });
 }
 
 async function staff() {
@@ -221,9 +233,9 @@ describe('when the delay is over', () => {
 describe('emails from customers', () => {
   it('go on the ticket, hand the case to staff and stop the agent', async () => {
     const { id, ticketId, shipment } = await toldCase();
-    const email = await replyEmail({ Attachments: [{ Name: 'photo.jpg', ContentType: 'image/jpeg' }] });
-    expect((await receive(email)).body).toEqual({ results: ['processed'] });
-    expect((await receive(email)).body).toEqual({ results: ['duplicate'] });
+    const email = await replyEmail({ attachments: [{ filename: 'photo.jpg', content_type: 'image/jpeg' }] });
+    expect((await receive(email)).body).toEqual({ result: 'processed' });
+    expect((await receive(email)).body).toEqual({ result: 'duplicate' });
 
     const { comments, status } = await Ticket.findById(ticketId).lean();
     expect(status).toBe('open');
@@ -241,14 +253,14 @@ describe('emails from customers', () => {
     const email = await replyEmail();
     vi.spyOn(DelayCase, 'findOne').mockImplementationOnce(() => { throw new Error('down'); });
     expect((await receive(email)).status).toBe(500);
-    expect((await receive(email)).body).toEqual({ results: ['processed'] });
+    expect((await receive(email)).body).toEqual({ result: 'processed' });
     expect((await Ticket.findById(ticketId)).comments.filter((c) => c.author === 'customer')).toHaveLength(1);
     expect((await load(id)).stage).toBe('with_staff');
   });
 
   it('keep out-of-office answers as a note, and let the agent carry on', async () => {
     const { id, ticketId } = await toldCase();
-    await receive(await replyEmail({ Headers: { 'Auto-Submitted': 'auto-replied' }, ExtractedMarkdownMessage: 'I am away' }));
+    await receive(await replyEmail({ headers: { 'Auto-Submitted': 'auto-replied' }, text: 'I am away' }));
     expect(await notes(id)).toContain('I am away');
     expect(await Ticket.findById(ticketId)).toMatchObject({ status: 'pending' });
     expect((await load(id)).stage).toBe('notified');
@@ -264,58 +276,83 @@ describe('emails from customers', () => {
 
     expect(await load(id)).toMatchObject({ stage: 'with_staff', customerContactedAt: expect.any(Date) });
     const saved = await Ticket.findOne({ externalId: /^email:/ }).lean();
-    expect(saved).toMatchObject({ status: 'open', subject: 'My parcel', customer: expect.anything() });
+    expect(saved).toMatchObject({ status: 'open', subject: 'My parcel', customer: expect.anything(), requester: { name: 'Ada Obi' } });
     expect(saved.comments.filter((c) => !c.public).map((c) => c.body)).toEqual([expect.stringContaining('order O1')]);
     expect(await send()).toBe('cancel');
   });
 
   it('from anyone else become a ticket, and leave late parcels alone', async () => {
     const { id } = await lateCase();
-    await receive(newEmail({ From: { Name: null, Address: 'bo@example.org' }, Subject: null, ExtractedMarkdownMessage: null, RawTextBody: ' ' }));
-    expect(await Ticket.find().lean()).toMatchObject([{ status: 'open', subject: 'No subject', requester: { email: 'bo@example.org' } }]);
+    await receive(newEmail({ from: 'bo@example.org', headers: null, subject: null, text: ' ' }));
+    expect(await Ticket.find().lean()).toMatchObject([{ status: 'open', subject: 'No subject', requester: { name: 'bo@example.org', email: 'bo@example.org' } }]);
     expect((await load(id)).stage).toBe('investigated');
   });
 
-  it('are ignored when they are spam or automatic and answer nothing', async () => {
-    const { body } = await receive(
-      newEmail({ SpamScore: 9 }),
-      newEmail({ SpamScore: undefined, Spam: { Score: 9 } }),
-      newEmail({ Headers: { precedence: 'bulk' } }),
-      newEmail({ From: { Address: 'MAILER-DAEMON@mail.test' } }),
-    );
-    expect(body.results).toEqual(['ignored', 'ignored', 'ignored', 'ignored']);
+  it('are ignored when they are automatic and answer nothing', async () => {
+    for (const extra of [{ headers: { precedence: 'bulk' } }, { from: 'MAILER-DAEMON@mail.test' }]) {
+      expect((await receive(newEmail(extra))).body).toEqual({ result: 'ignored' });
+    }
     expect(await Ticket.countDocuments()).toBe(0);
+  });
+
+  it('that pretend to be from a customer do not stop their updates', async () => {
+    const { id } = await lateCase();
+    const email = newEmail({ authentication: { dmarc: 'fail' } });
+    vi.spyOn(WebhookEvent, 'updateOne').mockImplementationOnce(() => { throw new Error('down'); });
+    await receive(email);
+    await receive(email);
+    expect((await load(id)).stage).toBe('investigated');
+    const { customer, comments } = await Ticket.findOne().lean();
+    expect(customer).toBeUndefined();
+    expect(comments).toMatchObject([{ author: 'customer' }, { public: false, body: expect.stringContaining('may not really be') }]);
+  });
+
+  it('still reach staff when the Resend limit stops us reading them', async () => {
+    const { id, ticketId } = await toldCase();
+    vi.spyOn(FakeReceivedEmail, 'findById').mockImplementationOnce(() => { throw Object.assign(new Error('403'), { code: 'email_above_quota' }); });
+    expect((await receive(await replyEmail())).body).toEqual({ result: 'processed' });
+    expect((await Ticket.findById(ticketId)).comments.at(-1)).toMatchObject({ author: 'customer', body: expect.stringContaining('could not read') });
+    expect((await load(id)).stage).toBe('with_staff');
+    expect(await Alert.findOne()).toMatchObject({ type: 'email_down' });
   });
 
   it('with a made-up reply address reach no existing ticket', async () => {
     const { ticketId } = await toldCase();
-    await receive(newEmail({ Recipients: [`ticket-${'a'.repeat(32)}@${replyDomain}`], From: { Address: 'eve@example.org' } }));
+    await receive(newEmail({ to: [`ticket-${'a'.repeat(32)}@${replyDomain}`], from: 'eve@example.org' }));
     expect((await Ticket.findById(ticketId)).comments.some((c) => c.author === 'customer')).toBe(false);
     expect(await Ticket.countDocuments()).toBe(2);
   });
 
-  it('do not hold each other up when one fails', async () => {
-    const first = newEmail();
-    const second = newEmail({ From: { Address: 'bo@example.org' } });
-    vi.spyOn(Customer, 'findOne').mockImplementationOnce(() => { throw new Error('down'); });
-    expect((await receive(first, second)).status).toBe(500);
-    expect(await Ticket.countDocuments()).toBe(1);
-    expect((await receive(first, second)).body.results).toEqual(['processed', 'duplicate']);
-    expect(await Ticket.countDocuments()).toBe(2);
-  });
-
-  it('are refused without the right password, or when none is set', async () => {
-    expect((await brevo('inbound', { items: [newEmail()] }, 'Bearer wrong')).status).toBe(401);
-    expect((await brevo('events', { event: 'spam' }, '')).status).toBe(401);
-    delete env.BREVO_WEBHOOK_SECRET;
-    expect((await brevo('inbound', { items: [] }, 'Bearer undefined')).status).toBe(401);
-    expect(await Ticket.countDocuments()).toBe(0);
+  it('are refused without a good, recent signature, or when no secret is set', async () => {
+    const event = received(newEmail());
+    const old = Math.floor(Date.now() / 1000) - 600;
+    for (const options of [{ key: 'wrong' }, { 'svix-signature': '' }, { time: old }, { time: 'x' }, { 'svix-id': 'other' }]) {
+      expect((await resend(event, options)).status).toBe(401);
+    }
+    delete env.RESEND_WEBHOOK_SECRET;
+    expect((await resend(event)).status).toBe(401);
+    expect((await resend(event, { key: '' })).status).toBe(401);
+    expect(await WebhookEvent.countDocuments()).toBe(0);
   });
 
   it('can be large', async () => {
-    const { body } = await receive(newEmail({ RawHtmlBody: 'x'.repeat(2_000_000), ExtractedMarkdownMessage: 'y'.repeat(50_000) }));
-    expect(body.results).toEqual(['processed']);
+    expect((await receive(newEmail({ text: 'y'.repeat(50_000) }))).body).toEqual({ result: 'processed' });
     expect((await Ticket.findOne()).comments[0].body.length).toBeLessThan(21_000);
+  });
+});
+
+describe('the text of an email', () => {
+  it.each([
+    ['Yes\r\n\r\nOn 1 Jan, Shop <a@b.c> wrote:\r\n> Hi', 'Yes'],
+    ['> Is it blue?\nNo, red', '> Is it blue?\nNo, red'], // answered underneath
+    ['Here is what I need:\n> a refund', 'Here is what I need:'],
+    ['> only a quote', '> only a quote'],
+    ['Look > here', 'Look > here'],
+  ])('%j is shown as %j', (text, shown) => expect(emailText({ text })).toBe(shown));
+
+  it('comes from the HTML when there is nothing else', () => {
+    const html = '<head><title>x</title></head><style>p{}</style><p>Hello &amp; <b>thanks</b></p>\n<p>Where&#39;s it?<br>&lt;b&gt;</p><script>bad()</script>';
+    expect(emailText({ text: null, html })).toBe("Hello & thanks\nWhere's it?\n<b>");
   });
 });
 
@@ -332,7 +369,7 @@ describe('sending the email', () => {
     expect(await FakeEmail.findOne()).toMatchObject({ to: 'ada@example.org', subject: 'Your order O1', replyTo: `ticket-${replyKey}@${replyDomain}` });
   });
 
-  it('is not repeated when the answer from Brevo was lost', async () => {
+  it('is not repeated when the answer from Resend was lost', async () => {
     const { id } = await lateCase();
     await decideNextStep(id);
     cutOff();
@@ -350,6 +387,19 @@ describe('sending the email', () => {
     await deliver();
     expect(await send()).toBe('sent');
     expect(await emails()).toHaveLength(1);
+  });
+
+  it('is not repeated when the next try is refused either', async () => {
+    const { id } = await lateCase();
+    await decideNextStep(id);
+    cutOff();
+    vi.spyOn(FakeEmail, 'findOne').mockReturnValueOnce({ lean: () => null }).mockReturnValueOnce({ lean: () => null });
+    await expect(send()).rejects.toThrow('timeout');
+    vi.spyOn(FakeEmail, 'findOneAndUpdate').mockRejectedValueOnce(Object.assign(new Error('429'), { refused: true }));
+    await send().catch(() => {});
+    await send().catch(() => {});
+    expect(await emails()).toHaveLength(1);
+    expect((await load(id)).stage).toBe('notified');
   });
 
   it('is tried again after a refusal, on the same ticket', async () => {
@@ -374,9 +424,19 @@ describe('emails that do not arrive', () => {
     expect(saved.firstNotifiedAt).toBeUndefined();
   });
 
-  it('are found by message ID if Brevo leaves out the tags', async () => {
+  it('are found by their ID if Resend leaves out the tags', async () => {
     const { id } = await toldCase();
-    expect((await bounce('blocked', { tags: undefined })).body).toEqual({ result: 'processed' });
+    expect((await bounce('email.suppressed', { tags: undefined })).body).toEqual({ result: 'processed' });
+    expect((await load(id)).stage).toBe('with_staff');
+  });
+
+  it('are handled on the next try if the report comes before we saved the sending', async () => {
+    const { id, ticketId } = await toldCase();
+    const email = (status) => Ticket.updateOne({ _id: ticketId, 'comments.public': true }, { 'comments.$.email.status': status });
+    await email('sending');
+    expect((await bounce()).status).toBe(500);
+    await email('sent');
+    expect((await bounce()).body).toEqual({ result: 'processed' });
     expect((await load(id)).stage).toBe('with_staff');
   });
 
@@ -392,15 +452,15 @@ describe('emails that do not arrive', () => {
 
   it('warn staff when the customer marks one as spam', async () => {
     const { id } = await toldCase();
-    await bounce('spam');
+    await bounce('email.complained');
     expect((await notes(id)).at(-1)).toContain('spam');
     expect(await load(id)).toMatchObject({ stage: 'with_staff', firstNotifiedAt: expect.any(Date) });
   });
 
   it('are ignored when they are about someone else’s email or good news', async () => {
     const { id } = await toldCase();
-    expect((await bounce('hard_bounce', { tags: ['newsletter'], 'message-id': '<other>' })).body).toEqual({ result: 'ignored' });
-    expect((await bounce('delivered')).body).toEqual({ result: 'ignored' });
+    expect((await bounce('email.bounced', { tags: { category: 'newsletter' }, email_id: 'other' })).body).toEqual({ result: 'ignored' });
+    expect((await bounce('email.delivered')).body).toEqual({ result: 'ignored' });
     expect((await load(id)).stage).toBe('notified');
   });
 });

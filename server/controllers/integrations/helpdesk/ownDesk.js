@@ -61,7 +61,7 @@ async function settle(doc) {
   const unsure = doc?.comments.filter((c) => c.email?.status === 'sending') ?? [];
   let latest = doc;
   for (const { _id, email: { key, triedAt } } of unsure) {
-    const found = await email.findSentEmail({ to: doc.requester, key });
+    const found = await email.findSentEmail({ to: doc.requester, key, triedAt });
     if (found) latest = await setEmail(doc._id, _id, { status: 'sent', ...found });
     else if (Date.now() - triedAt > GIVE_UP_MS) latest = await setEmail(doc._id, _id, { status: 'failed', reason: 'It was interrupted' });
   }
@@ -94,10 +94,11 @@ export async function addPublicReply(ticketId, body, { author = 'agent', staff, 
   let comment = ticket.comments.find(same);
   if (comment && reached(comment)) return toTicket(ticket);
   const retry = comment?.email.status === 'sending';
-  const attempt = { status: 'sending', key: retry ? comment.email.key : randomUUID(), triedAt: new Date() };
+  // Trying again keeps the key, and the time of the first try to look for it from.
+  const attempt = retry ? comment.email : { status: 'sending', key: randomUUID(), triedAt: new Date() };
 
-  if (comment) await setEmail(ticketId, comment._id, attempt);
-  else {
+  if (comment && !retry) await setEmail(ticketId, comment._id, attempt);
+  if (!comment) {
     requestId ??= attempt.key;
     ticket = await Ticket.findOneAndUpdate(
       { _id: ticketId, 'comments.requestId': { $ne: requestId } },
@@ -116,10 +117,10 @@ export async function addPublicReply(ticketId, body, { author = 'agent', staff, 
       subject: ticket.subject,
       text: comment.body,
       key: attempt.key,
-      retry,
     });
   } catch (error) {
-    if (error.refused) await setEmail(ticketId, comment._id, { status: 'failed', reason: error.message });
+    // A refusal says nothing about an earlier try, so settle() finds that out.
+    if (error.refused && !retry) await setEmail(ticketId, comment._id, { status: 'failed', reason: error.message });
     throw error;
   }
   return toTicket(await setEmail(ticketId, comment._id, { status: 'sent', ...sent }, { status: 'pending' }));
@@ -158,16 +159,19 @@ export async function createCustomerTicket({ requester, customer, subject, body,
   return _id.toString();
 }
 
-// Finds the ticket one of our emails belongs to, from what Brevo says about it.
-const withEmail = ({ keys, messageId }) => ({
-  comments: { $elemMatch: { $or: [{ 'email.key': { $in: keys } }, ...(messageId ? [{ 'email.messageId': messageId }] : [])] } },
-});
-
-export async function reopenForEmail(about) {
-  return toTicket(await Ticket.findOneAndUpdate(withEmail(about), { status: 'open' }, { returnDocument: 'after' }).lean());
+// Finds the ticket one of our emails belongs to, from what Resend says about it. Its report can
+// come before we have saved that the email went, so then it has to come again.
+async function updateByEmail({ key, messageId }, change) {
+  const isIt = (email) => email && (email.messageId === messageId || (key && email.key === key));
+  const ticket = await Ticket.findOne({ $or: [{ 'comments.email.messageId': messageId }, ...(key ? [{ 'comments.email.key': key }] : [])] }).lean();
+  const comment = ticket?.comments.find((c) => isIt(c.email));
+  if (!comment) return null;
+  if (comment.email.status === 'sending') throw new Error('This email is still being sent');
+  return toTicket(await update({ _id: ticket._id, 'comments._id': comment._id }, change));
 }
 
-export async function markBounced(about, reason) {
-  const change = { $set: { status: 'open', 'comments.$.email.status': 'bounced', 'comments.$.email.reason': reason } };
-  return toTicket(await Ticket.findOneAndUpdate(withEmail(about), change, { returnDocument: 'after' }).lean());
+export const reopenForEmail = (about) => updateByEmail(about, { $set: { status: 'open' } });
+
+export function markBounced(about, reason) {
+  return updateByEmail(about, { $set: { status: 'open', 'comments.$.email.status': 'bounced', 'comments.$.email.reason': reason } });
 }
