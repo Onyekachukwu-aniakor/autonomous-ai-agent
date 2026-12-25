@@ -280,14 +280,25 @@ Fluent speakers still have to judge the French, Igbo, Hausa and Yoruba wording.
 
 - **Node.js:** 22.13 or newer (developed on 22.19). React Router stays on v7 because v8 needs Node 22.22.
 - **Vercel:** functions stop after 300 seconds on the free plan and 800 on Pro. There is no always-on worker, so QStash calls the server and agent runs must be able to resume.
-- **Resend:** the free plan allows 100 emails a day and 3,000 a month, sent and received together. The sending domain is verified. Replies come to a `reply` subdomain of the sending domain, and replies to the older `resend.app` address still reach their ticket. Before the pilot, use an account not shared with other projects.
+- **Resend:** the free plan allows 100 emails a day and 3,000 a month, sent and received together. The sending domain is verified. Replies come to a `reply` subdomain of the sending domain, and replies to the older `resend.app` address still reach their ticket. The account is shared with another project, so both count towards those limits.
 - **Lost replies:** Resend tries a failed webhook again for about 27 hours. A reply is missed only if the server is down for longer, and it can still be sent again from Resend's website.
 - **Spam:** Resend gives no spam score, so spam to the reply domain can become tickets. Only automatic emails are ignored.
 - **Claude:** API usage is billed separately from a claude.ai subscription. Opus 5.6 requires 30-day data retention, so avoid sending customer data the agent does not need.
 
 ## Open decisions
 
-1. Choose the real carrier service before the pilot, such as AfterShip or EasyPost
-2. Choose where real orders come from before the pilot, such as Shopify or WooCommerce. Until then, admins add them through `POST /api/orders`
-3. Confirm the customer data limits in section 7 of the business rules
-4. Have fluent speakers check the French, Igbo, Hausa and Yoruba messages, then add each language to the `checkedLanguages` setting
+1. Have fluent speakers check the French, Igbo, Hausa and Yoruba messages, then add each language to the `checkedLanguages` setting
+
+Decided on 25 December 2026: 17TRACK follows the parcels; orders come from a spreadsheet uploaded by an admin, with WooCommerce as a possible later step; Vercel Pro is bought just before the first real customer. Personal data goes after 12 months, while order numbers, items and amounts stay without a name; the pilot keeps the present Resend account; fluent speakers are available.
+
+## Pilot steps
+
+- [x] 17TRACK connection and spreadsheet upload, built and tested against a pretend 17TRACK
+- [ ] Add `TRACK17_API_KEY` to the Vercel server project, push, then save `https://delivery-delay-agent-server.vercel.app/api/webhooks/17track` as the webhook in 17TRACK
+- [ ] Try up to 3 real parcels, including one from each courier in use
+- [ ] A separate live database with backups
+- [ ] Vercel Pro, with a low spending limit
+- [ ] Fluent speakers' check of the four languages
+- [ ] Remove `EMAIL_TEST_TO`, last of all
+
+17TRACK gives a new account 200 parcels once, not every month. Each new tracking number uses one.

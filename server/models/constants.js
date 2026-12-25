@@ -37,7 +37,7 @@ export const APPROVAL_STATUSES = ['pending', 'approved', 'rejected', 'withdrawn'
 // Besides English. Used only after a fluent speaker has checked the wording.
 export const TRANSLATED_LANGUAGES = ['fr', 'ig', 'ha', 'yo'];
 
-export const ALERT_TYPES = ['schedule_stopped', 'job_failed', 'helpdesk_down', 'email_down', 'claude_unavailable'];
+export const ALERT_TYPES = ['schedule_stopped', 'job_failed', 'helpdesk_down', 'email_down', 'carrier_down', 'claude_unavailable'];
 
 // new: nobody has written to the customer. open: waiting for us. pending: waiting for them.
 export const TICKET_STATUSES = ['new', 'open', 'pending', 'solved'];

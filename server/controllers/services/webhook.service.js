@@ -1,6 +1,6 @@
 import Shipment from '../../models/Shipment.js';
 import WebhookEvent from '../../models/WebhookEvent.js';
-import { carrier } from '../integrations/carrier/index.js';
+import { fakeCarrier, track17 } from '../integrations/carrier/index.js';
 import { helpdesk } from '../integrations/helpdesk/index.js';
 import { checkShipment } from './delay.service.js';
 import { queueInvestigations } from './investigation.service.js';
@@ -38,8 +38,8 @@ export async function processOnce(key, payload, work) {
   }
 }
 
-export function handleCarrierEvent(payload) {
-  const { eventId, trackingNumber } = payload;
+function handleParcelEvent(carrier, eventId, payload) {
+  const { trackingNumber } = payload;
   return processOnce({ source: carrier.name, eventId }, payload, async () => {
     const shipment = await Shipment.exists({ carrier: carrier.name, trackingNumber });
     // Sending it again would not help. If the order is added later, the scheduled
@@ -49,6 +49,15 @@ export function handleCarrierEvent(payload) {
     await queueInvestigations({ shipment: shipment._id });
     return null;
   });
+}
+
+export const handleCarrierEvent = (payload) => handleParcelEvent(fakeCarrier, payload.eventId, payload);
+
+// 17TRACK gives its events no ID, but the signature is different for each. Only the
+// number is kept, because the rest can include the customer's address.
+export async function handle17trackEvent({ event, data }, signature) {
+  if (!data?.number) return 'ignored'; // such as the test button in its dashboard
+  return handleParcelEvent(track17, signature, { event, trackingNumber: data.number });
 }
 
 // Only used if tickets are kept in Zendesk.

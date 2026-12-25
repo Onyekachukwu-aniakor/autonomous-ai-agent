@@ -17,7 +17,7 @@ const MAX_SPEND_USD = 3;
 
 // Set before anything loads server/.env, which does not replace what is already set.
 const database = await MongoMemoryServer.create();
-Object.assign(process.env, { MONGODB_URI: database.getUri('evaluation'), SERVER_URL: 'http://localhost:1', RESEND_API_KEY: '', RESEND_SENDER_EMAIL: '', RESEND_REPLY_DOMAIN: '', RESEND_WEBHOOK_SECRET: '', EMAIL_TEST_TO: '', ZENDESK_SUBDOMAIN: '' });
+Object.assign(process.env, { MONGODB_URI: database.getUri('evaluation'), SERVER_URL: 'http://localhost:1', TRACK17_API_KEY: '', RESEND_API_KEY: '', RESEND_SENDER_EMAIL: '', RESEND_REPLY_DOMAIN: '', RESEND_WEBHOOK_SECRET: '', EMAIL_TEST_TO: '', ZENDESK_SUBDOMAIN: '' });
 
 const { default: mongoose } = await import('mongoose');
 const { connectDB } = await import('../config/db.js');

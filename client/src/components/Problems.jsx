@@ -10,6 +10,7 @@ const TITLES = {
   job_failed: 'A background job failed',
   helpdesk_down: 'Tickets are not working',
   email_down: 'Customer emails are not working',
+  carrier_down: 'Parcel tracking is not working',
   claude_unavailable: 'Claude is not available',
 };
 

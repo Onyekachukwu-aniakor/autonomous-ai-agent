@@ -36,6 +36,8 @@ const envSchema = z.object({
   QSTASH_CURRENT_SIGNING_KEY: secret(16),
   QSTASH_NEXT_SIGNING_KEY: secret(16),
   ANTHROPIC_API_KEY: secret(16),
+  // Parcels are only pretend until this is set.
+  TRACK17_API_KEY: optional,
   // Customer emails are only pretend until there is an address to send from.
   RESEND_API_KEY: optional,
   RESEND_WEBHOOK_SECRET: z.preprocess((value) => value || undefined, z.string().regex(/^whsec_.{16,}$/, 'must start with whsec_').optional()),

@@ -14,6 +14,12 @@ export const carrierEventBody = z.looseObject({
   trackingNumber: z.string().min(1).max(100),
 });
 
+// Only which parcel to look at. Its test button may send something else.
+export const track17EventBody = z.object({
+  event: z.string().max(100).optional(),
+  data: z.object({ number: z.string().max(100).optional() }).nullish().catch(null),
+});
+
 const text = z.string().nullish();
 const addresses = z.array(z.string()).nullish();
 

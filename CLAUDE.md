@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and email), 10 (dashboard) and 11 (testing) are done. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, customers, incidents, tickets, settings, metrics, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. Resend's webhook brings customers' emails, which hand cases to staff. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Email is real, but `EMAIL_TEST_TO` sends all of it to one test address, so no real customer is contacted until that is removed. The client has pages for approvals, tickets, cases, customers, incidents, results, settings, staff, status and your own account.
+Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and email), 10 (dashboard) and 11 (testing) are done. Phase 12 (pilot) has started: 17TRACK tracking and spreadsheet upload are built, and the remaining steps are in project-scope.md. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, customers, incidents, tickets, settings, metrics, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. Resend's webhook brings customers' emails, which hand cases to staff. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Email is real, but `EMAIL_TEST_TO` sends all of it to one test address, so no real customer is contacted until that is removed. The client has pages for approvals, tickets, cases, adding orders (admins), customers, incidents, results, settings, staff, status and your own account.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -58,7 +58,17 @@ Flow: carrier webhook or QStash schedule → delay rules in code → one `DelayC
 - **Code decides, Claude investigates and drafts.** Delay detection, approval, recipient choice and the send gate are deterministic code. Agent investigation tools are read-only.
 - **Every customer message passes through the send gate and outbox**, including holding messages, backup templates and follow-ups. Nothing else may post a public reply, except staff through `desk.service.js`.
 - **Tickets live in our own database** (`Ticket`), and staff work on them in the dashboard. Resend only carries email.
-- **Carrier and email have fake versions** for local development and tests. Resend is used as soon as `RESEND_SENDER_EMAIL` is set.
+- **Carrier and email have fake versions** for local development and tests. 17TRACK is used for new parcels as soon as `TRACK17_API_KEY` is set. Resend is used as soon as `RESEND_SENDER_EMAIL` is set.
+
+## Orders and tracking
+
+- **`carrierOf(shipment)` picks the tracker a parcel was added with**, so sample parcels stay on the fake carrier. `carrier` is the one for new parcels.
+- **Registering a number uses one of the plan's parcels for good** (200 free, once). Asking again is free. Never register made-up numbers with the real key; tests stand in for its API.
+- **`getTracking()` registers a number 17TRACK does not know**, so an upload cut off halfway repairs itself. Calls made together share one request, because it allows 3 a second.
+- **Only the courier's own ETA is used** (`source: "Official"`). 17TRACK's guesses change daily, and each change would look like a new delay.
+- **17TRACK signs webhooks with the API key** (`verify17track.js`) and gives events no ID, so the signature is the idempotency key. Only the tracking number is stored.
+- **`uploadOrders()` in `orderUpload.service.js` checks a spreadsheet and, with `save`, adds the good rows** through `addOrder()`. The client only turns the file into text (`readOrders.js`); all rules are on the server.
+- **`client/public/order-template.xlsx` has every cell formatted as Text**, so Excel does not shorten tracking numbers. A new column goes there, in `COLUMNS` and in `orderUploadBody`.
 
 ## Detection
 

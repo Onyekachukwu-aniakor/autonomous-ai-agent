@@ -39,6 +39,7 @@ export async function addOrder({ customer, order, parcel }) {
   const { value: shipment, lastErrorObject } = await createOnce(Shipment, shipmentKey, {
     order: savedOrder._id,
     promisedDate: parcel.promisedDate,
+    courier: parcel.courier,
   });
   return { created: !lastErrorObject.updatedExisting, customer: savedCustomer, order: savedOrder, shipment };
 }

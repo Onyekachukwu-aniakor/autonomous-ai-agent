@@ -17,6 +17,7 @@ export default defineConfig({
       QSTASH_CURRENT_SIGNING_KEY: 'test-qstash-current-key',
       QSTASH_NEXT_SIGNING_KEY: 'test-qstash-next-key',
       ANTHROPIC_API_KEY: 'test-anthropic-key',
+      TRACK17_API_KEY: '',
       // Empty, so tests never send real email even once .env has a real account.
       RESEND_API_KEY: '',
       RESEND_WEBHOOK_SECRET: '',

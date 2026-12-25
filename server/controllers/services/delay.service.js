@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import DelayCase from '../../models/DelayCase.js';
 import Settings from '../../models/Settings.js';
 import Shipment from '../../models/Shipment.js';
-import { carrier } from '../integrations/carrier/index.js';
+import { carrierOf } from '../integrations/carrier/index.js';
 import { findCause } from '../policies/causeRules.js';
 import { FINISHED_STATUSES, findDelay, localDate } from '../policies/delayRules.js';
+import { clearAlert, raiseAlert } from './alert.service.js';
 import { closeCase, withdrawApprovals } from './closing.service.js';
 import { queueFinalMessage } from './followUp.service.js';
 import { joinIncident } from './incident.service.js';
@@ -13,13 +14,24 @@ import { queueInvestigations } from './investigation.service.js';
 const PAGE_SIZE = 50;
 const AT_ONCE = 5; // polite to the carrier, and well inside Vercel's time limit
 
+async function getTracking(shipment) {
+  try {
+    return await carrierOf(shipment).getTracking(shipment.trackingNumber, shipment.courier);
+  } catch (error) {
+    error.fromCarrier = true;
+    // Buying more parcels is the only cure, so staff clear that alert themselves.
+    await raiseAlert('carrier_down', `Parcel tracking is not working: ${error.message}`, error.quota ? 'carrier_down:quota' : 'carrier_down');
+    throw error;
+  }
+}
+
 // Copies the carrier's current data onto our shipment. Reading the latest state,
 // instead of trusting a webhook's contents, means late or out-of-order webhooks
 // cannot undo newer information.
 async function syncShipment(id) {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const shipment = await Shipment.findById(id);
-    const tracking = await carrier.getTracking(shipment.trackingNumber);
+    const tracking = await getTracking(shipment);
     if (!tracking) return shipment; // not scanned by the carrier yet
 
     const { status, etaDate, lastScanAt, lastLocation, events } = tracking;
@@ -158,6 +170,7 @@ export async function checkShipmentPage(after) {
     .lean();
 
   const summary = { checked: page.length, opened: 0, updated: 0, closed: 0, unchanged: 0, failed: 0 };
+  let carrierFailed = false;
   for (let i = 0; i < page.length; i += AT_ONCE) {
     const group = page.slice(i, i + AT_ONCE);
     const results = await Promise.allSettled(group.map(({ _id }) => checkShipment(_id, { settings })));
@@ -167,10 +180,13 @@ export async function checkShipmentPage(after) {
       } else {
         // One bad parcel must not stop the others.
         summary.failed += 1;
+        carrierFailed ||= Boolean(result.reason?.fromCarrier);
         console.error(`Checking shipment ${group[j]._id} failed:`, result.reason);
       }
     });
   }
+  // With no parcels left to follow, an old tracking problem no longer matters.
+  if (!carrierFailed && (page.length || !after)) await clearAlert('carrier_down');
   // After the whole page, so that shared incidents have formed first.
   await queueInvestigations({ shipment: { $in: page.map(({ _id }) => _id) } });
   return { summary, next: page.length === PAGE_SIZE ? page.at(-1)._id.toString() : null };

@@ -15,9 +15,11 @@
   },
   "dependencies": {
     "axios": "^1.23.0",
+    "papaparse": "^5.7.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^7.18.8"
+    "react-router": "^7.18.8",
+    "read-excel-file": "^9.3.32"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -185,13 +185,13 @@ If staff have taken over a case, the agent still closes it when the parcel is de
 
 ## 7. Customer data
 
-These limits are starting points. The person responsible for data protection must confirm them before the pilot.
+The project owner confirmed these limits on 25 December 2026.
 
 - **Closed cases:** 12 months after closing, the messages and ticket are deleted. The dates, cause and result stay for reporting.
 - **Customers:** their name and email are removed once they have had no order, ticket or late parcel for 12 months. A customer who still orders keeps their record.
 - **Emails from people who are not customers:** their ticket is deleted 12 months after it was solved.
 - **Raw webhook data:** deleted after 30 days.
-- **Deletion requests:** an admin can delete one customer's personal data from their page, at any time. This removes their name, email, tickets, messages, tracking numbers and the carrier's notes, and closes their open cases without a message. It cannot be undone.
+- **Deletion requests:** an admin can delete one customer's personal data from their page, at any time. This removes their name, email, tickets, messages, tracking numbers and the carrier's notes, and closes their open cases without a message. The parcel is deleted from 17TRACK too. It cannot be undone.
 - **What stays after a deletion:** order numbers, what was ordered, amounts, dates and results, without a name, because the shop's accounts need them.
 - **Resend's copies:** Resend deletes all emails after 30 days and offers no way to delete one sooner. If a customer wants that, ask its support team for a legal erasure, using the email IDs shown on the deleted customer's page.
 - **Claude:** send only what the investigation needs, never the customer's name, email address, order number or tracking number. The system fills in the name and order number afterwards.

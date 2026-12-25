@@ -1,9 +1,13 @@
 import { AppError } from '../../config/errors.js';
 import { handleEmailEvent } from '../services/inbox.service.js';
-import { handleCarrierEvent, handleZendeskEvent } from '../services/webhook.service.js';
+import { handle17trackEvent, handleCarrierEvent, handleZendeskEvent } from '../services/webhook.service.js';
 
 export async function carrierWebhook(req, res) {
   res.json({ result: await handleCarrierEvent(req.valid.body) });
+}
+
+export async function track17Webhook(req, res) {
+  res.json({ result: await handle17trackEvent(req.valid.body, req.get('sign')) });
 }
 
 // Zendesk sends an event again only after a 409, so that is what a failure returns.

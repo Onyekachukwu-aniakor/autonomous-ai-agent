@@ -55,3 +55,7 @@ export async function addScan(trackingNumber, { status, description, location, e
 
   return { ...event, trackingNumber, etaDate: parcel.etaDate ?? null };
 }
+
+// Fake only: follows every parcel it knows, so there is nothing to start or stop.
+export const register = async () => [];
+export const forget = async () => {};

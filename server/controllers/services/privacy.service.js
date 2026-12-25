@@ -7,6 +7,7 @@ import Outbox from '../../models/Outbox.js';
 import Shipment from '../../models/Shipment.js';
 import Ticket from '../../models/Ticket.js';
 import WebhookEvent from '../../models/WebhookEvent.js';
+import { carrierOf } from '../integrations/carrier/index.js';
 import * as ownDesk from '../integrations/helpdesk/ownDesk.js';
 import { clearAlert, jobAlertKey, raiseAlert } from './alert.service.js';
 import { withCaseLock } from './caseLock.js';
@@ -49,8 +50,9 @@ const emailIdsIn = (tickets) =>
 
 async function removeParcelDetails(customer) {
   const orders = await Order.distinct('_id', { customer });
-  const shipments = await Shipment.find({ order: { $in: orders }, erasedAt: null }).select('carrier trackingNumber events').lean();
-  for (const { _id, carrier, trackingNumber, events } of shipments) {
+  const shipments = await Shipment.find({ order: { $in: orders }, erasedAt: null }).select('carrier courier trackingNumber events').lean();
+  for (const { _id, carrier, courier, trackingNumber, events } of shipments) {
+    await carrierOf({ carrier }).forget({ trackingNumber, courier });
     await WebhookEvent.deleteMany({ source: carrier, 'payload.trackingNumber': trackingNumber });
     // A tracking number can lead to the address on the carrier's website.
     await Shipment.updateOne(

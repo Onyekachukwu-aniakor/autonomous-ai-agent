@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
 import { env } from '../config/env.js';
-import { carrier } from '../controllers/integrations/carrier/index.js';
+import * as carrier from '../controllers/integrations/carrier/fakeCarrier.js';
 
 // Plays the part of the carrier: records a new scan, then sends the webhook.
 const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);

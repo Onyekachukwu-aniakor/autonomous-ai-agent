@@ -46,7 +46,7 @@ const call = ({ method, path }, headers = {}) => request(app)[method](path).set(
 const name = ({ method, path }) => `${method.toUpperCase()} ${path.replace('a'.repeat(24), ':id')}`;
 
 const OPEN_TO_ALL = ['GET /api/health', 'GET /api/health/monitor', 'POST /api/auth/login', 'POST /api/auth/logout'];
-const ADMIN_ONLY = ['DELETE /api/customers/:id', 'GET /api/users', 'PATCH /api/settings', 'PATCH /api/users/:id', 'POST /api/orders', 'POST /api/users'];
+const ADMIN_ONLY = ['DELETE /api/customers/:id', 'GET /api/users', 'PATCH /api/settings', 'PATCH /api/users/:id', 'POST /api/orders', 'POST /api/orders/upload', 'POST /api/users'];
 
 describe('getting in without permission', () => {
   it('is refused on every route, for strangers, forged logins and forged signatures', async () => {

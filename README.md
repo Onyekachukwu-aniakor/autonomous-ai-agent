@@ -2,7 +2,7 @@
 
 An AI agent that notices when a delivery is late, investigates why, opens a support ticket and updates the customer before they need to complain.
 
-**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data), 4 (security), 5 (core API), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and customer email), 10 (dashboard) and 11 (testing) of 13 are done. For now every email goes to one test address, so no real customer is contacted.
+**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data), 4 (security), 5 (core API), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and customer email), 10 (dashboard) and 11 (testing) of 13 are done. Phase 12 (pilot) has started: real parcels can be tracked through 17TRACK, and admins can add orders from a spreadsheet. For now every email goes to one test address, so no real customer is contacted.
 
 **Built with:** React, Vite, Tailwind CSS, Express, MongoDB, LangGraph, Claude and Resend.
 

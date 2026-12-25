@@ -31,7 +31,7 @@ app.use(helmet());
 app.use('/api/webhooks', webhookRoutes);
 app.use('/api/jobs', jobRoutes);
 
-app.use(express.json());
+app.use(express.json({ limit: '500kb' })); // room for a spreadsheet of 200 parcels
 app.use(cookieParser());
 
 app.use('/api/health', healthRoutes);

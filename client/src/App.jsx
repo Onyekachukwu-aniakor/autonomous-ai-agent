@@ -3,6 +3,7 @@ import Layout from './components/Layout.jsx';
 import RequireAdmin from './components/RequireAdmin.jsx';
 import RequireLogin from './components/RequireLogin.jsx';
 import Account from './pages/Account.jsx';
+import AddOrders from './pages/AddOrders.jsx';
 import Approvals from './pages/Approvals.jsx';
 import Case from './pages/Case.jsx';
 import Cases from './pages/Cases.jsx';
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="settings" element={<Settings />} />
           <Route path="account" element={<Account />} />
           <Route element={<RequireAdmin />}>
+            <Route path="add-orders" element={<AddOrders />} />
             <Route path="staff" element={<Staff />} />
           </Route>
         </Route>
