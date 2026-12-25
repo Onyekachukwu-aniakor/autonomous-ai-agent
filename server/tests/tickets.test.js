@@ -316,6 +316,14 @@ describe('emails from customers', () => {
     expect(await Alert.findOne()).toMatchObject({ type: 'email_down' });
   });
 
+  it('still reach their ticket after the reply domain has changed', async () => {
+    const { ticketId } = await toldCase();
+    const { replyKey } = await Ticket.findById(ticketId);
+    await receive(newEmail({ to: [`ticket-${replyKey}@old.example.com`] }));
+    expect((await Ticket.findById(ticketId)).comments.at(-1).author).toBe('customer');
+    expect(await Ticket.countDocuments()).toBe(1);
+  });
+
   it('with a made-up reply address reach no existing ticket', async () => {
     const { ticketId } = await toldCase();
     await receive(newEmail({ to: [`ticket-${'a'.repeat(32)}@${replyDomain}`], from: 'eve@example.org' }));

@@ -131,9 +131,10 @@ export async function setStatus(ticketId, status) {
 }
 export const solveTicket = (ticketId) => setStatus(ticketId, 'solved');
 
-// The secret part of one of our reply addresses.
+// The secret part of one of our reply addresses. Any domain will do, so replies to
+// older emails still arrive after RESEND_REPLY_DOMAIN changes: only the key matters.
 export function replyKeyIn(addresses) {
-  const pattern = new RegExp(`^ticket-([a-f0-9]{32})@${email.replyDomain.replaceAll('.', '\\.')}$`, 'i');
+  const pattern = /^ticket-([a-f0-9]{32})@[^@\s]+$/i;
   return addresses.map((address) => pattern.exec(address.trim())?.[1].toLowerCase()).find(Boolean);
 }
 
