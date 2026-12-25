@@ -25,10 +25,10 @@ function MenuLink({ to, count, countLabel, children }) {
 }
 
 function MenuButton({ open, count, onClick, ref }) {
+  const label = open ? 'Close menu' : count > 0 ? `Menu, ${count} waiting` : 'Menu';
   return (
-    <button ref={ref} type="button" onClick={onClick} aria-expanded={open} aria-controls="main-menu" className="-mr-2 ml-auto flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-slate-700 hover:text-brand lg:hidden">
+    <button ref={ref} type="button" onClick={onClick} aria-label={label} aria-expanded={open} aria-controls="main-menu" className="-mr-2 ml-auto flex min-h-11 min-w-11 cursor-pointer items-center justify-end gap-2 rounded-md px-2 text-slate-700 hover:text-brand lg:hidden">
       {!open && <Count value={count} label="waiting in the menu" />}
-      <span className="text-sm">{open ? 'Close' : 'Menu'}</span>
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
         <path d={open ? 'M6 6l12 12M18 6L6 18' : 'M4 6h16M4 12h16M4 18h16'} />
       </svg>
