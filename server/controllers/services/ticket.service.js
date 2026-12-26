@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import Customer from '../../models/Customer.js';
 import DelayCase from '../../models/DelayCase.js';
+import Settings from '../../models/Settings.js';
+import { emailSubject } from '../agent/templates.js';
 import { helpdesk } from '../integrations/helpdesk/index.js';
 import { clearAlert, raiseAlert } from './alert.service.js';
 import { withCaseLock } from './caseLock.js';
@@ -65,6 +67,7 @@ export async function readTicket(delayCase) {
 // external ID.
 export async function openTicket(delayCase, { customer, order }) {
   const externalId = delayCase._id.toString();
+  const subject = emailSubject(customer.language, order.orderNumber, await Settings.load());
   const ticket = await callHelpdesk(
     async () =>
       (await helpdesk.findTicketByExternalId(externalId)) ??
@@ -72,7 +75,7 @@ export async function openTicket(delayCase, { customer, order }) {
         externalId,
         requester: { name: `${customer.firstName} ${customer.lastName}`, email: customer.email },
         customer: customer._id,
-        subject: `Your order ${order.orderNumber}`,
+        subject,
         privateNote: findingNote(delayCase),
       })),
   );

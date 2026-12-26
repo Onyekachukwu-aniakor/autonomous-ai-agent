@@ -53,6 +53,18 @@ The live server reports its own problems, but something outside has to ask it. G
 
 It shows "Up" while all is well. "Down" means the server cannot be reached or there is an open problem: open the Status page in the dashboard to see which. It goes back to "Up" once the problem is cleared.
 
+## Use a separate database for real customers
+
+The test database holds made-up customers, and MongoDB's free plan has no backups. Before the first real customer:
+
+1. In [MongoDB Atlas](https://cloud.mongodb.com), create a new project, then a **Flex** cluster in it ($8 to $30 a month). Choose AWS, Ireland (eu-west-1), the same region as the server, if it is offered.
+2. Create a database user with a long password and the role "Read and write to any database". Under Network Access, allow `0.0.0.0/0`, because Vercel has no fixed address.
+3. Copy the connection string into `server/.env` as `LIVE_MONGODB_URI`, with the real password and the database name `delivery_live` after `.mongodb.net/`.
+4. In `server`, run `npm run setup-live`. It copies the settings and admin logins, never customers or orders, and is safe to run again.
+5. Put the same connection string in the Vercel server project as `MONGODB_URI`, then redeploy.
+
+Atlas then saves a copy every day, starting 24 hours after the cluster is created, and keeps the last 8. To go back to one, open the cluster's Backup page. Try this once, on a spare cluster, before relying on it. Deleting the cluster deletes its backups.
+
 ## Documents
 
 - [project-scope.md](project-scope.md): goal, architecture and phases

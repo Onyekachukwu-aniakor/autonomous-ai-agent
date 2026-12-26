@@ -43,7 +43,11 @@ Two Vercel projects build from this repo, and **every push to `main` deploys bot
 - `delivery-delay-agent-server` (root `server/`): https://delivery-delay-agent-server.vercel.app
 - `delivery-delay-agent-client` (root `client/`): https://delivery-delay-agent-client.vercel.app
 
-Add any new required setting from `config/env.js` to the server project before pushing, or the live server will not start. Vercel has its own secrets, different from `server/.env`, but both use the same Atlas database. Settings exist for Production only, so preview deployments of the server fail. In Git Bash, set `MSYS_NO_PATHCONV=1` before `vercel api /...`.
+Add any new required setting from `config/env.js` to the server project before pushing, or the live server will not start. Vercel has its own secrets, different from `server/.env`, but both use the same Atlas database until the live one below is switched on. Settings exist for Production only, so preview deployments of the server fail. In Git Bash, set `MSYS_NO_PATHCONV=1` before `vercel api /...`.
+
+### Separate live database
+
+Real customers get their own Atlas cluster (Flex, for its daily backups), in its own Atlas project. `npm run setup-live` prepares the one in `LIVE_MONGODB_URI`: indexes, settings, active admin logins and `Settings.liveData`. The switch is changing `MONGODB_URI` in the Vercel server project; `server/.env` keeps the test database. Any script that makes up data must call `refuseOnLive()` first.
 
 ## What this is
 

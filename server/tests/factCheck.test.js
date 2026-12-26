@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { backupTemplate, fillIn, formatDate, supportedLanguage } from '../controllers/agent/templates.js';
 import { confirmCause } from '../controllers/policies/causeRules.js';
-import { checkDraft } from '../controllers/policies/factCheck.js';
+import { checkDraft, checkFinalText } from '../controllers/policies/factCheck.js';
 
 const GOOD =
   "Hi {firstName}, your order {orderNumber} is running late because heavy snow closed the carrier's depot. It should now reach you on {newEta}. Sorry for the wait. Just reply if you need help.";
@@ -52,6 +52,25 @@ describe('draft fact check', () => {
     expect(check(`${french} Ou lundi.`, both)).toEqual(['The message names a day or month']);
     expect(check(`${french} Nous vous rembourserons.`, both)).toHaveLength(1);
     expect(check(french, { ...both, english: `${GOOD} We will refund you.` })).toHaveLength(1);
+  });
+});
+
+describe('finished message check', () => {
+  const final = (date, values = {}) =>
+    checkFinalText({ text: `Hi Ada, order O1 is due on ${date}.`, language: 'en', orderNumber: 'O1', firstName: 'Ada', eta: '2027-01-01', ...values });
+
+  it.each(['Friday 1 January', '1 January', '1 January 2027', '1 January, 2027'])('accepts %s', (date) => {
+    expect(final(date)).toEqual([]);
+  });
+
+  it.each(['11 January', '21 January', '1 January 2001', 'Friday 1 January 2026', '1 January, or 2 January', 'Monday 1 January'])('refuses %s', (date) => {
+    expect(final(date)).not.toEqual([]);
+  });
+
+  it('reads languages that put the day last', () => {
+    expect(final('Janairu 1', { language: 'ha' })).toEqual([]);
+    expect(final('Janairu 1, 2027', { language: 'ha' })).toEqual([]);
+    expect(final('Janairu 14', { language: 'ha' })).not.toEqual([]);
   });
 });
 

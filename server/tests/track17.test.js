@@ -77,7 +77,8 @@ describe('17TRACK', () => {
 
   it('turns its answer into ours, oldest scan first', () => {
     const newest = scan(1, 'Exception_Delayed', 'Delayed by snow', 'Hull');
-    const tracking = toTracking('T1', info('Exception', [newest, scan(9, 'InTransit_PickedUp', 'Collected'), scan(9, 'InTransit_PickedUp', 'Collected'), scan(20, 'InfoReceived', 'Announced')], { eta: '2027-01-09' }));
+    const repeated = scan(9, 'InTransit_PickedUp', 'Collected');
+    const tracking = toTracking('T1', info('Exception', [newest, repeated, { ...repeated }, scan(20, 'InfoReceived', 'Announced')], { eta: '2027-01-09' }));
     expect(tracking).toMatchObject({ status: 'exception', etaDate: '2027-01-09', lastLocation: 'Hull', lastScanAt: new Date(newest.time_utc) });
     expect(tracking.events.map(({ status, description }) => [status, description])).toEqual([['pending', 'Announced'], ['in_transit', 'Collected'], ['exception', 'Delayed by snow']]);
     expect(new Set(tracking.events.map(({ eventId }) => eventId)).size).toBe(3);

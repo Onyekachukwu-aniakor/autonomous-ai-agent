@@ -8,6 +8,7 @@ import DelayCase from '../models/DelayCase.js';
 import Order from '../models/Order.js';
 import Ticket from '../models/Ticket.js';
 import '../models/index.js';
+import { refuseOnLive } from './liveDatabase.js';
 
 // Plays the part of a customer: answers the ticket's email, or writes a new one.
 const [orderNumber, action] = process.argv.slice(2);
@@ -16,6 +17,7 @@ try {
   if (!['reply', 'email'].includes(action)) throw new Error('Use: npm run simulate-ticket -- DEMO-1006 reply (or email)');
   if (env.RESEND_SENDER_EMAIL) throw new Error('Real email is on, so reply from a real inbox instead');
   await connectDB();
+  await refuseOnLive();
   const order = await Order.findOne({ orderNumber });
   const delayCase = order && (await DelayCase.findOne({ order, status: 'open' }).populate('customer'));
   const ticket = delayCase?.ticketId && (await Ticket.findById(delayCase.ticketId));

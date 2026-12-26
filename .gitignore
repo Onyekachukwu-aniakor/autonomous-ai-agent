@@ -9,6 +9,9 @@ dist/
 coverage/
 .vercel/
 
+# Language checks filled in by speakers, with their names
+language-checks/
+
 # Logs and system files
 *.log
 .DS_Store

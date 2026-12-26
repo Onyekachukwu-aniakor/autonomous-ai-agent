@@ -62,6 +62,11 @@ Rules, checked by our system before anything is used:
 - Do not blame anyone, and do not mention internal notes or other customers.
 - No links or email addresses.`;
 
+// Word choices made by the fluent speakers who checked each language.
+const WORDING = {
+  ig: 'For the goods the customer bought, write "ngwaahịa", not "ngwongwo".',
+};
+
 export function draftPrompt({ facts, finding }) {
   const clear = CLEAR_CAUSES.includes(finding.cause);
   const translated = facts.language !== 'en';
@@ -70,7 +75,7 @@ export function draftPrompt({ facts, finding }) {
 Cause: ${clear ? CAUSES[finding.cause] : 'not confirmed, so do not suggest one'}
 ${clear ? `Background from our own staff notes, for context only: ${finding.summary}\n` : ''}New delivery date: ${facts.newEta ? 'yes, use {newEta}' : 'none, so do not use {newEta}'}
 
-Write the email in ${LANGUAGES[facts.language]}.${
+Write the email in ${LANGUAGES[facts.language]}.${WORDING[facts.language] ? ` ${WORDING[facts.language]}` : ''}${
     translated
       ? ' In "english", give a faithful English translation of exactly what you wrote, with the same placeholders, so that staff can check it.'
       : ''

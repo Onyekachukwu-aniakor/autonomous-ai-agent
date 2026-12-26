@@ -1,6 +1,11 @@
 // Backup wording, copied from section 5 of business-rules.md. A test compares the
 // two, so change both together. Languages other than English are sent only once an
 // admin adds them to the checkedLanguages setting.
+export const SUBJECTS = {
+  en: 'Your order {orderNumber}',
+  ig: 'Ngwaahịa ị zụrụ: {orderNumber}',
+};
+
 export const TEMPLATES = {
   en: {
     withEta:

@@ -235,6 +235,18 @@ describe('approvals', () => {
     expect((await emails())[0]).toMatch(/^Bonjour/);
   });
 
+  it.each([
+    ['in Igbo once Igbo is checked', ['ig'], 'ig', 'Ngwaahịa ị zụrụ: O1'],
+    ['in English before then', [], 'ig', 'Your order O1'],
+    ['in English while a checked language has no translated subject', ['fr'], 'fr', 'Your order O1'],
+  ])('has a subject %s', async (name, checkedLanguages, language, subject) => {
+    await setSettings({ checkedLanguages });
+    const { id } = await lateCase({ customer: { language }, language });
+    await decideNextStep(id);
+    await send();
+    expect(await FakeEmail.findOne()).toMatchObject({ subject });
+  });
+
   it('withdraws the approval when the parcel changes', async () => {
     const { id, shipment } = await lateCase({ totalPence: 9000 });
     await decideNextStep(id);

@@ -17,6 +17,7 @@
     "simulate-ticket": "node scripts/simulateTicket.js",
     "connect-resend": "node scripts/connectResend.js",
     "connect-zendesk": "node scripts/connectZendesk.js",
+    "setup-live": "node scripts/setupLive.js",
     "schedule": "node scripts/setupSchedule.js",
     "evaluate": "node scripts/evaluate.js",
     "test": "vitest run",

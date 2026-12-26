@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { TEMPLATES } from '../controllers/agent/templateText.js';
+import { SUBJECTS, TEMPLATES } from '../controllers/agent/templateText.js';
 import { fillIn, formatDate } from '../controllers/agent/templates.js';
 import { approvalReasons } from '../controllers/policies/approvalRules.js';
 import { inCheckedLanguage, quietUntil } from '../controllers/policies/contactRules.js';
@@ -57,6 +57,10 @@ describe('language', () => {
 describe('backup messages', () => {
   const rules = readFileSync(new URL('../../business-rules.md', import.meta.url), 'utf8');
   const all = Object.entries(TEMPLATES).flatMap(([language, texts]) => Object.entries(texts).map(([kind, text]) => [language, kind, text]));
+
+  it('have subject lines that match business-rules.md', () => {
+    for (const subject of Object.values(SUBJECTS)) expect(rules).toContain(`> ${subject}`);
+  });
 
   it('exist in all five languages', () => expect(all).toHaveLength(20));
 

@@ -274,7 +274,7 @@ Lists accept `page` and `limit` (20 by default, 100 at most). `search` needs at 
 
 The run cost $0.78. It first showed 27 of 30 for the last measure, because the list of words for each cause missed phrases such as "more parcels than it can deliver". The list was corrected and the same 30 messages were marked again.
 
-Fluent speakers still have to judge the French, Igbo, Hausa and Yoruba wording.
+Fluent speakers still have to judge the French, Hausa and Yoruba wording.
 
 ## Constraints
 
@@ -287,18 +287,22 @@ Fluent speakers still have to judge the French, Igbo, Hausa and Yoruba wording.
 
 ## Open decisions
 
-1. Have fluent speakers check the French, Igbo, Hausa and Yoruba messages, then add each language to the `checkedLanguages` setting
+1. Have fluent speakers check the French, Hausa and Yoruba messages (Igbo is done), then add each language to the `checkedLanguages` setting
 
 Decided on 25 December 2026: 17TRACK follows the parcels; orders come from a spreadsheet uploaded by an admin, with WooCommerce as a possible later step; Vercel Pro is bought just before the first real customer. Personal data goes after 12 months, while order numbers, items and amounts stay without a name; the pilot keeps the present Resend account; fluent speakers are available.
 
 ## Pilot steps
 
 - [x] 17TRACK connection and spreadsheet upload, built and tested against a pretend 17TRACK
-- [ ] Add `TRACK17_API_KEY` to the Vercel server project, push, then save `https://delivery-delay-agent-server.vercel.app/api/webhooks/17track` as the webhook in 17TRACK
+- [x] `TRACK17_API_KEY` in the Vercel server project, and the code live
+- [ ] Get 17TRACK's webhook working. Its test button fails before reaching our server, but the 30-minute check works without it. Address: `https://delivery-delay-agent-server.vercel.app/api/webhooks/17track`
 - [ ] Try up to 3 real parcels, including one from each courier in use
-- [ ] A separate live database with backups
+- [x] Setup for a separate live database (`npm run setup-live`), tested against a temporary one
+- [ ] Create the live Flex cluster, run the setup, switch Vercel to it, and try restoring a backup
 - [ ] Vercel Pro, with a low spending limit
-- [ ] Fluent speakers' check of the four languages
+- [x] A document for each fluent speaker, in `language-checks/` (not in Git)
+- [x] Igbo checked by a fluent speaker, with its own email subject. An admin still has to tick Igbo in Settings
+- [ ] Fluent speakers' check of French, Hausa and Yoruba, then add their corrections and email subjects, which are in English until then
 - [ ] Remove `EMAIL_TEST_TO`, last of all
 
 17TRACK gives a new account 200 parcels once, not every month. Each new tracking number uses one.

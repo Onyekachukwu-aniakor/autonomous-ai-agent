@@ -86,12 +86,13 @@ export function checkFinalText({ text, language, orderNumber, firstName, eta }) 
   // Remove what is allowed. Any date left over is not the carrier's.
   let rest = text.replaceAll(orderNumber, ' ').replace(firstName, ' ').toLowerCase(); // Talata and Laraba are names and days
   if (eta) {
-    if (!languages.some((l) => rest.includes(dayAndMonth(eta, l).toLowerCase()))) {
-      problems.push(`The message must give the carrier's date as "${formatDate(eta, language)}"`);
-    }
-    for (const l of languages) {
-      for (const form of [formatDate(eta, l), dayAndMonth(eta, l)]) rest = rest.replaceAll(form.toLowerCase(), ' ');
-    }
+    const forms = languages.flatMap((l) => [formatDate(eta, l), dayAndMonth(eta, l)]).map((form) => form.toLowerCase());
+    // Not part of a longer number, so "11 January" is not taken for the 1st, and
+    // not followed by another year.
+    const allowed = new RegExp(`(?<!\\d)(${forms.join('|')})(?!\\d)(,?\\s+${eta.slice(0, 4)}(?!\\d)|(?!,?\\s+\\d{4}(?!\\d)))`, 'gu');
+    const withoutEta = rest.replace(allowed, ' ');
+    if (withoutEta === rest) problems.push(`The message must give the carrier's date as "${formatDate(eta, language)}"`);
+    rest = withoutEta;
   }
   const months = languages.flatMap(monthNames).join('|');
   const days = languages.flatMap(dayNames).join('|');

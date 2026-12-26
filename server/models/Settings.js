@@ -20,6 +20,8 @@ const settingsSchema = new mongoose.Schema(
     offSwitch: { type: Boolean, default: false },
     // Languages a fluent speaker has checked. Customers get English for the others.
     checkedLanguages: { type: [{ type: String, enum: TRANSLATED_LANGUAGES }], default: [] },
+    // Marks the database that holds real customers. Only setupLive.js sets it.
+    liveData: { type: Boolean, default: false },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },
