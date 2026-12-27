@@ -18,6 +18,8 @@
     "connect-resend": "node scripts/connectResend.js",
     "connect-zendesk": "node scripts/connectZendesk.js",
     "setup-live": "node scripts/setupLive.js",
+    "backup": "node scripts/backup.js save",
+    "restore-backup": "node scripts/backup.js restore",
     "schedule": "node scripts/setupSchedule.js",
     "evaluate": "node scripts/evaluate.js",
     "test": "vitest run",

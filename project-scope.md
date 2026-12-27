@@ -299,13 +299,13 @@ Decided on 25 December 2026: 17TRACK follows the parcels; orders come from a spr
 - [ ] Try up to 3 real parcels, including one from each courier in use
 - [x] Setup for a separate live database (`npm run setup-live`), tested against a temporary one
 - [x] Create the live cluster and run the setup (27 December 2026). It is a second free cluster, with Flex to follow once the app is in wider use
-- [ ] A way to back up the live database, since the free plan has none, and a tried restore
-- [ ] Switch Vercel to the live database, just before the first real parcels. The four languages are already ticked there
+- [x] Backup and restore commands for the live database, since the free plan has no backups. Tried with the test database's records
+- [x] Switch Vercel to the live database (27 December 2026). The four languages are already ticked there
 - [ ] Vercel Pro, with a low spending limit
 - [x] A document for each fluent speaker, in `language-checks/` (not in Git)
 - [x] Igbo checked by a fluent speaker, with its own email subject. All four languages were ticked in Settings on 27 December 2026
 - [x] French, Hausa and Yoruba confirmed by fluent speakers, with no corrections
 - [x] Email subjects in French, Hausa and Yoruba
-- [ ] Remove `EMAIL_TEST_TO`, last of all
+- [ ] Remove `EMAIL_TEST_TO`, last of all. The user asked to be reminded of this once everything else is done
 
 17TRACK gives a new account 200 parcels once, not every month. Each new tracking number uses one.

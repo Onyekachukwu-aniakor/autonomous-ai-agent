@@ -55,7 +55,7 @@ It shows "Up" while all is well. "Down" means the server cannot be reached or th
 
 ## Use a separate database for real customers
 
-The test database holds made-up customers, and MongoDB's free plan has no backups. Before the first real customer:
+The test database holds made-up customers, so real ones get their own. Before the first real customer:
 
 1. In [MongoDB Atlas](https://cloud.mongodb.com), create a new project, then a cluster in it. **Flex** ($8 to $30 a month) has daily backups. **Free** works too, but has none. Choose AWS, Ireland (eu-west-1), the same region as the server, if it is offered.
 2. Create a database user with a long password and the role "Read and write to any database". Under Network Access, allow `0.0.0.0/0`, because Vercel has no fixed address.
@@ -63,7 +63,14 @@ The test database holds made-up customers, and MongoDB's free plan has no backup
 4. In `server`, run `npm run setup-live`. It copies the settings and admin logins, never customers or orders, and is safe to run again.
 5. Put the same connection string in the Vercel server project as `MONGODB_URI`, then redeploy.
 
-Atlas then saves a copy every day, starting 24 hours after the cluster is created, and keeps the last 8. To go back to one, open the cluster's Backup page. Try this once, on a spare cluster, before relying on it. Deleting the cluster deletes its backups.
+### Backups
+
+On the free plan, make your own. In `server`:
+
+- **Save:** `npm run backup`, once a day while there are real customers. It saves and checks a copy in the `Delivery Agent Backups` folder in your user folder, and keeps the newest 30. To use another folder, set `BACKUP_FOLDER` in `server/.env`. The copies hold customers' names and emails, so never share them or add them to Git.
+- **Restore:** put a new database name in `LIVE_MONGODB_URI`, then run `npm run restore-backup -- "path to the file"`. It refuses a database that already holds anything. Then put the new address in Vercel as `MONGODB_URI` and redeploy. The agent starts switched off: reject waiting messages that customers already received, and delete again anyone deleted since the backup, before switching it on.
+
+On Flex, Atlas also saves a copy every day, starting 24 hours after the cluster is created, and keeps the last 8. To go back to one, open the cluster's Backup page. Try this once, on a spare cluster, before relying on it. Deleting the cluster deletes its backups.
 
 ## Documents
 
