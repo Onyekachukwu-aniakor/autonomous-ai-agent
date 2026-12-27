@@ -28,37 +28,13 @@ describe('carrier webhook', () => {
   it('rejects missing, wrong and tampered requests', async () => {
     expect((await post(path, {})).status).toBe(401);
     expect((await post(path, { 'x-carrier-signature': 'abc' })).status).toBe(401);
-    expect((await post(path, signed(body, env.ZENDESK_WEBHOOK_SECRET))).status).toBe(401);
+    expect((await post(path, signed(body, env.QSTASH_TOKEN))).status).toBe(401);
     expect((await post(path, signed(), body.replace('evt_1', 'evt_2'))).status).toBe(401);
   });
 
   it('checks the signature before parsing the body', async () => {
     expect((await post(path, {}, '{bad')).status).toBe(401);
     expect((await post(path, signed('{bad'), '{bad')).status).toBe(400);
-  });
-});
-
-describe('zendesk webhook', () => {
-  const timestamp = '2026-12-24T10:00:00Z';
-  const path = '/api/webhooks/zendesk';
-  const sign = (content) => ({
-    'x-zendesk-webhook-signature-timestamp': timestamp,
-    'x-zendesk-webhook-signature': hmac(env.ZENDESK_WEBHOOK_SECRET, timestamp + content, 'base64'),
-  });
-  const signed = sign(body);
-
-  it('accepts a correct signature', async () => {
-    const event = JSON.stringify({ id: 'e1', type: 'zen:event-type:ticket.created', detail: { id: 'a'.repeat(24) } });
-    expect((await post(path, sign(event), event)).body).toEqual({ result: 'ignored' }); // tickets are not in Zendesk
-    expect((await post(path, signed)).status).toBe(400); // signed, but not a ticket event
-  });
-
-  it('rejects missing, tampered and re-dated requests', async () => {
-    const redated = { ...signed, 'x-zendesk-webhook-signature-timestamp': '2026-12-25T10:00:00Z' };
-
-    expect((await post(path, {})).status).toBe(401);
-    expect((await post(path, signed, '{}')).status).toBe(401);
-    expect((await post(path, redated)).status).toBe(401);
   });
 });
 

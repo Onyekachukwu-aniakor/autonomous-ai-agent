@@ -7,16 +7,12 @@ dotenv.config({
   quiet: true,
 });
 
-// Zendesk publishes this secret for testing webhooks, so anyone could sign with it.
-const ZENDESK_PUBLIC_TEST_SECRET = 'dGhpc19zZWNyZXRfaXNfZm9yX3Rlc3Rpbmdfb25seQ==';
-
 const secret = (minLength) =>
   z.string({ error: 'is missing' }).min(minLength, `must be at least ${minLength} characters`);
 
 // An empty line in .env counts as not set.
 const optional = z.preprocess((value) => value || undefined, z.string().optional());
 const optionalEmail = z.preprocess((value) => value || undefined, z.email('must be an email address').optional());
-const ZENDESK = ['ZENDESK_SUBDOMAIN', 'ZENDESK_CLIENT_ID', 'ZENDESK_CLIENT_SECRET'];
 
 const envSchema = z.object({
   NODE_ENV: z.string().default('development'),
@@ -28,9 +24,6 @@ const envSchema = z.object({
   SERVER_URL: z.url({ error: 'must be a full URL' }).default('http://localhost:5050'),
   JWT_SECRET: secret(32),
   CARRIER_WEBHOOK_SECRET: secret(16),
-  ZENDESK_WEBHOOK_SECRET: secret(16).refine((value) => value !== ZENDESK_PUBLIC_TEST_SECRET, {
-    error: "must not be Zendesk's public test secret",
-  }),
   QSTASH_URL: z.url({ error: 'must be a full URL' }).default('https://qstash.upstash.io'),
   QSTASH_TOKEN: secret(16),
   QSTASH_CURRENT_SIGNING_KEY: secret(16),
@@ -53,18 +46,9 @@ const envSchema = z.object({
   ),
   // While testing: every email goes here instead of to the customer.
   EMAIL_TEST_TO: optionalEmail,
-  // Only to keep tickets in Zendesk instead of our own desk.
-  ZENDESK_SUBDOMAIN: z.preprocess(
-    (value) => value || undefined,
-    z.string().regex(/^[a-z0-9][a-z0-9-]*$/i, 'must be only the part before .zendesk.com').optional(),
-  ),
-  ZENDESK_CLIENT_ID: optional,
-  ZENDESK_CLIENT_SECRET: optional,
 }).superRefine((values, ctx) => {
-  const missing = [
-    ...(values.RESEND_SENDER_EMAIL ? ['RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET', 'RESEND_REPLY_DOMAIN'] : []),
-    ...(ZENDESK.some((key) => values[key]) ? ZENDESK : []), // all or none
-  ].filter((key) => !values[key]);
+  if (!values.RESEND_SENDER_EMAIL) return;
+  const missing = ['RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET', 'RESEND_REPLY_DOMAIN'].filter((key) => !values[key]);
   for (const key of missing) ctx.addIssue({ code: 'custom', path: [key], message: 'is missing' });
 });
 

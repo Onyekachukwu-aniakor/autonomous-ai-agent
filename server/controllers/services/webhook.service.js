@@ -1,10 +1,8 @@
 import Shipment from '../../models/Shipment.js';
 import WebhookEvent from '../../models/WebhookEvent.js';
 import { fakeCarrier, track17 } from '../integrations/carrier/index.js';
-import { helpdesk } from '../integrations/helpdesk/index.js';
 import { checkShipment } from './delay.service.js';
 import { queueInvestigations } from './investigation.service.js';
-import { syncTicket } from './ticket.service.js';
 
 async function saveEvent(key, payload) {
   try {
@@ -58,12 +56,4 @@ export const handleCarrierEvent = (payload) => handleParcelEvent(fakeCarrier, pa
 export async function handle17trackEvent({ event, data }, signature) {
   if (!data?.number) return 'ignored'; // such as the test button in its dashboard
   return handleParcelEvent(track17, signature, { event, trackingNumber: data.number });
-}
-
-// Only used if tickets are kept in Zendesk.
-export function handleZendeskEvent({ id, type, detail }) {
-  if (helpdesk.name !== 'zendesk') return 'ignored';
-  return processOnce({ source: helpdesk.name, eventId: id }, { type, ticketId: detail.id }, async () =>
-    (await syncTicket(detail.id)) === 'ignored' ? 'Not about a late delivery' : null,
-  );
 }

@@ -12,7 +12,6 @@ export default defineConfig({
       SERVER_URL: 'https://server.test',
       JWT_SECRET: 'test-jwt-secret-that-is-long-enough',
       CARRIER_WEBHOOK_SECRET: 'test-carrier-secret',
-      ZENDESK_WEBHOOK_SECRET: 'test-zendesk-secret',
       QSTASH_URL: 'https://qstash.test',
       QSTASH_TOKEN: 'test-qstash-token',
       QSTASH_CURRENT_SIGNING_KEY: 'test-qstash-current-key',
@@ -26,9 +25,6 @@ export default defineConfig({
       RESEND_REPLY_DOMAIN: '',
       RESEND_SENDER_NAME: '',
       EMAIL_TEST_TO: '',
-      ZENDESK_SUBDOMAIN: '',
-      ZENDESK_CLIENT_ID: '',
-      ZENDESK_CLIENT_SECRET: '',
     },
   },
 });

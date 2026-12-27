@@ -6,14 +6,11 @@ afterEach(() => {
 });
 
 describe('environment settings', () => {
-  it.each([
-    ['JWT_SECRET', 'too-short'],
-    ['ZENDESK_WEBHOOK_SECRET', 'dGhpc19zZWNyZXRfaXNfZm9yX3Rlc3Rpbmdfb25seQ=='],
-  ])('rejects an unsafe %s', async (name, value) => {
+  it('rejects an unsafe JWT_SECRET', async () => {
     vi.resetModules();
-    vi.stubEnv(name, value);
+    vi.stubEnv('JWT_SECRET', 'too-short');
 
-    await expect(import('../config/env.js')).rejects.toThrow(name);
+    await expect(import('../config/env.js')).rejects.toThrow('JWT_SECRET');
   });
 
   it('needs the other Resend settings before it sends real email', async () => {

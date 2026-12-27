@@ -1,13 +1,5 @@
 import { z } from 'zod';
 
-// Only what tells us which ticket to look at. The rest is dropped, so customers'
-// words are not stored twice.
-export const zendeskEventBody = z.object({
-  id: z.string().min(1).max(200),
-  type: z.string().max(200),
-  detail: z.object({ id: z.coerce.string().regex(/^\w{1,50}$/) }),
-});
-
 // Loose, because carriers add fields over time and that must not break us.
 export const carrierEventBody = z.looseObject({
   eventId: z.string().min(1).max(200),

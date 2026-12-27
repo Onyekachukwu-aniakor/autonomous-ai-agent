@@ -53,7 +53,7 @@ const delayCaseSchema = new mongoose.Schema(
     },
 
     ticketId: String,
-    ticketSystem: String, // where the ticket is: our own desk or Zendesk
+    ticketSystem: String, // where the ticket is: 'own-desk'
     ticketDue: Date, // set when the ticket needs a new note or finishing off
     ticketSyncedAt: Date,
     ticketStatus: { type: String, enum: ['new', 'open', 'pending', 'hold', 'solved', 'closed'] },

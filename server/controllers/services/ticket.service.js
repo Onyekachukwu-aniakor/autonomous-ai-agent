@@ -44,7 +44,7 @@ export const hasComment = (ticket, isPublic, ...texts) =>
 
 const isPublicReply = (comment) => comment.public && comment.author !== 'agent';
 
-// An ID from Zendesk means nothing to our own desk, and the other way round.
+// An ID from another ticket system means nothing to our own desk.
 const hasTicket = ({ ticketId, ticketSystem }) => Boolean(ticketId) && ticketSystem === helpdesk.name;
 
 const findingNote = ({ cause, delayReason, investigation, draft }) =>
@@ -63,8 +63,7 @@ export async function readTicket(delayCase) {
   return ticket;
 }
 
-// Call only inside withCaseLock, because Zendesk allows two tickets with the same
-// external ID.
+// Call only inside withCaseLock, so two runs do not work on the same ticket at once.
 export async function openTicket(delayCase, { customer, order }) {
   const externalId = delayCase._id.toString();
   const subject = emailSubject(customer.language, order.orderNumber, await Settings.load());

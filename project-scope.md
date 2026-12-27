@@ -114,7 +114,7 @@ Autonomous AI Agent/
 |  |- routes/                URLs only
 |  |- middleware/            auth, role, validate, database, error,
 |  |                         signature, verifyCarrier, verifyQstash,
-|  |                         verifyResend, verifyZendesk
+|  |                         verifyResend, verify17track
 |  |- validators/            Zod schemas
 |  |- controllers/           Umbrella for everything controller-related
 |  |  |- handlers/           auth, case, approval, customer, incident, ticket,
@@ -204,7 +204,6 @@ The ETA version allows a new update if the delivery slips again. Outgoing action
 |---|---|---|
 | `/api/webhooks/carrier` | Carrier | HMAC of the raw body |
 | `/api/webhooks/resend` | Resend | Signature |
-| `/api/webhooks/zendesk` | Zendesk, if ever used | Zendesk webhook signature |
 | `/api/jobs/*` | QStash | QStash signature |
 | Other `/api/*` routes | Staff | JWT cookie and role check (login is public) |
 

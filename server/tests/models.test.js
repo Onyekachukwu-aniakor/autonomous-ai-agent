@@ -43,7 +43,7 @@ describe('duplicate protection', () => {
     await WebhookEvent.create(event);
 
     await expect(WebhookEvent.create(event)).rejects.toMatchObject(duplicate);
-    await expect(WebhookEvent.create({ ...event, source: 'zendesk' })).resolves.toBeTruthy();
+    await expect(WebhookEvent.create({ ...event, source: '17track' })).resolves.toBeTruthy();
   });
 
   it('stores an outgoing action once per idempotency key', async () => {
