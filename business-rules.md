@@ -39,14 +39,19 @@ A cause is only clear when a carrier event supports it. Otherwise it is `Unknown
 
 | Situation | Action |
 |---|---|
-| Clear cause and none of the rows below | Send automatically |
+| Clear cause of a kind switched on for automatic sending **(setting)**, and none of the rows below | Send automatically |
+| That kind of delay is not switched on | Staff approve |
+| Today's limit of automatic delay updates is reached: 5 **(setting)** | Staff approve |
 | Order total is £50 or more **(setting)** | Staff approve |
 | A refund or compensation is involved | Staff approve |
 | Cause is not clear | Staff approve |
-| Pilot mode is on **(setting)** | Staff approve everything |
+| Pilot mode is on **(setting)** | Staff approve every delay update |
 
-- If staff do not respond within 1 hour **(setting)**, the holding message is sent. The approval stays open.
-- The holding message is off during the pilot.
+- **Switching on gradually:** no kind of delay is automatic at first. After the pilot, an admin ticks one kind at a time: weather, carrier backlog, customs hold, failed attempt or address problem. The Settings page shows how staff have decided each kind, and whether 100 messages have been decided with 95% approved unchanged. Ending the pilot before that gives a warning but is not blocked.
+- **Automatic stop:** if 3 automatic messages go wrong within 24 hours, pilot mode comes back on and staff are alerted. Wrong means the email did not arrive, was marked as spam, or failed the last check before sending.
+- An automatic message that has not gone out yet, for example in quiet hours, is checked against these rules again. If it now needs approval, staff are asked.
+- "Back on track" and "delivered" messages have fixed wording and are sent without approval, also during the pilot. They go only to customers who were already told about the delay.
+- If staff do not respond within 1 hour **(setting)**, the holding message is sent and the approval stays open. This is off at first **(setting)** and always off during the pilot.
 - If the parcel changes while a message waits for approval, that approval is withdrawn and the agent prepares a new message.
 - Staff may edit a message, but it must keep the order number, give the carrier's date if there is one and no other, and mention no refund.
 - If staff reject a message, they take over the case and the agent sends nothing more on it.

@@ -3,6 +3,8 @@ import Outbox from '../../models/Outbox.js';
 import Settings from '../../models/Settings.js';
 import { FINAL_MESSAGES, checkMessage } from '../policies/sendGate.js';
 import { clearAlert } from './alert.service.js';
+import { decideNextStep } from './approval.service.js';
+import { recordFailure } from './automation.service.js';
 import { withCaseLock } from './caseLock.js';
 import { closeCase, withdrawApprovals } from './closing.service.js';
 import { checkShipment } from './delay.service.js';
@@ -83,6 +85,8 @@ async function sendLocked(message) {
       return 'hold';
     default:
       await markCancelled(message, delayCase, decision);
+      if (message.automatic && decision.nextStage === 'with_staff') await recordFailure(message._id);
+      if (decision.nextStage === 'investigated') await decideNextStep(delayCase._id); // asks staff, if it still may be sent
       await queueInvestigations({ _id: delayCase._id }); // does nothing unless it needs a new look
       return 'cancel';
   }

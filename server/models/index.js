@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import './AgentRun.js';
 import './Alert.js';
 import './Approval.js';
+import './AutomationDay.js';
 import './Customer.js';
 import './DelayCase.js';
 import './Incident.js';

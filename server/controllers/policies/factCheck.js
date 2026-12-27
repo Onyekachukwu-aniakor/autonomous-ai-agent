@@ -1,5 +1,6 @@
 import { formatDate } from '../agent/templates.js';
-import { CAUSE_WORDS, CLEAR_CAUSES } from './causeRules.js';
+import { CLEAR_CAUSES } from '../../models/constants.js';
+import { CAUSE_WORDS } from './causeRules.js';
 
 const MAX_WORDS = 150; // the aim is 120; a little over is not worth rejecting
 

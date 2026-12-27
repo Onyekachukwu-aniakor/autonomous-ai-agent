@@ -13,7 +13,7 @@ import Customer from '../models/Customer.js';
 import DelayCase from '../models/DelayCase.js';
 import User from '../models/User.js';
 import app from '../server.js';
-import { day, emails, lateCase, load, setSettings } from './helpers/lateCase.js';
+import { AUTOMATIC, day, emails, lateCase, load, setSettings } from './helpers/lateCase.js';
 import { useDatabase } from './helpers/useDatabase.js';
 
 vi.mock('../controllers/integrations/qstash/index.js', () => ({ publishJob: vi.fn() }));
@@ -24,7 +24,7 @@ const cookies = {};
 let users;
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  await setSettings({ pilotMode: false, quietHoursStart: '00:00', quietHoursEnd: '00:00' });
+  await setSettings({ ...AUTOMATIC });
   users = {};
   for (const role of ['admin', 'agent']) {
     users[role] = await User.create({ name: role, email: `${role}@example.com`, role, passwordHash: 'unused' });

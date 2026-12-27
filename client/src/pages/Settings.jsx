@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { getSettings, saveSettings } from '../api/admin.js';
+import { getAutomation, getSettings, saveSettings } from '../api/admin.js';
 import { Button, Card, ErrorText, Field } from '../components/ui.jsx';
 import { useAuth } from '../context/auth.js';
 import { useWaiting } from '../context/waiting.js';
 import { useAction } from '../hooks/useAction.js';
 import { useLoad } from '../hooks/useLoad.js';
-import { LANGUAGES } from '../labels.js';
+import { CAUSES, LANGUAGES } from '../labels.js';
+import { REVIEW, add, meetsTarget } from '../review.js';
 
 const number = (min, max) => ({ type: 'number', min, max, step: 1 });
 // [setting, label, input, hint]. The limits match the server's.
@@ -15,7 +16,8 @@ const FIELDS = [
   ['incidentMinParcels', 'Late parcels that make a shared incident', number(2, 1000)],
   ['incidentWindowHours', 'Found within this many hours', number(1, 720)],
   ['maxMessagesPerDelivery', 'Most messages for one delivery', number(1, 20), 'The final “delivered” message does not count.'],
-  ['approvalTimeoutMinutes', 'Minutes before a holding message is sent', number(1, 10_080), 'If staff have not decided. Never during the pilot.'],
+  ['approvalTimeoutMinutes', 'Minutes before a holding message is sent', number(1, 10_080), 'If staff have not decided. Only while holding messages are ticked, and never during the pilot.'],
+  ['autoDailyLimit', 'Most delay updates sent without approval in a day', number(1, 1000), 'After that, the rest of the day’s wait for approval.'],
   ['quietHoursStart', 'Quiet hours start', { type: 'time' }, 'In the customer’s time zone.'],
   ['quietHoursEnd', 'Quiet hours end', { type: 'time' }],
 ];
@@ -72,6 +74,61 @@ function Limits({ settings, isAdmin, onSave }) {
   );
 }
 
+const progress = (decisions) => `${add(decisions)} decided, ${decisions.unchanged} approved unchanged`;
+
+function endPilotText({ autoCauses, holdingMessages }, record) {
+  const kinds = autoCauses.map((cause) => CAUSES[cause]).join(', ');
+  return [
+    'End the pilot?',
+    kinds ? `The agent will send messages about these delays without asking anyone: ${kinds}.` : 'Every delay update will still need approval, because no kind of delay is ticked under “Sent without approval”.',
+    holdingMessages && 'It will also send holding messages by itself.',
+    !(record && meetsTarget(record.decisions)) && 'The target of 100 decided messages, with 95% approved unchanged, is not met yet. It is safer to wait.',
+  ].filter(Boolean).join(' ');
+}
+
+function Automation({ settings, record, isAdmin, busy, onSave }) {
+  const { autoCauses, holdingMessages, pilotMode, autoDailyLimit } = settings;
+  const live = !pilotMode;
+  const decided = record ? add(record.decisions) : 0;
+
+  function toggle(cause) {
+    if (autoCauses.includes(cause)) onSave({ autoCauses: autoCauses.filter((other) => other !== cause) });
+    else if (!live || window.confirm(`Send messages about this without approval from now on: ${CAUSES[cause]}?`)) onSave({ autoCauses: [...autoCauses, cause] });
+  }
+  function toggleHolding() {
+    if (holdingMessages || !live || window.confirm('Send holding messages without approval from now on?')) onSave({ holdingMessages: !holdingMessages });
+  }
+
+  const tick = (key, checked, onChange, title, about) => (
+    <label key={key} className={`flex items-start gap-3 py-3 ${isAdmin ? 'cursor-pointer' : ''}`}>
+      <input type="checkbox" className="mt-1.5" checked={checked} disabled={!isAdmin || busy} onChange={onChange} />
+      <span className="min-w-0">{title}<span className="block text-sm text-muted">{about}</span></span>
+    </label>
+  );
+  return (
+    <Card>
+      <h2 className="font-semibold">Sent without approval</h2>
+      <p className="text-muted">
+        {live ? 'The pilot has ended, so the kinds of delay ticked here go out by themselves.' : 'Nothing here takes effect while pilot mode is on. After the pilot, tick one kind of delay at a time.'}
+        {' '}High-value orders, refunds and unclear causes always need approval.
+      </p>
+      {record && (
+        <div className="mt-4">
+          <p className="font-medium">{meetsTarget(record.decisions) ? 'Ready: the target is met' : 'Not ready yet'}</p>
+          <progress aria-label="Messages decided" className="my-2 h-2 w-full accent-(--brand)" max={REVIEW.decisions} value={Math.min(decided, REVIEW.decisions)} />
+          <p className="text-sm text-muted">{progress(record.decisions)}. The target is {REVIEW.decisions} decided, with {REVIEW.unchanged * 100}% approved unchanged.</p>
+          {live && <p className="mt-1 text-sm text-muted">Released without approval today: {record.today} of {autoDailyLimit}.</p>}
+        </div>
+      )}
+      <div className="mt-3 divide-y divide-line">
+        {/* The server never sends the other causes without approval. */}
+        {Object.keys(CAUSES).filter((cause) => !['lost_or_damaged', 'unknown'].includes(cause)).map((cause) => tick(cause, autoCauses.includes(cause), () => toggle(cause), CAUSES[cause], record && progress(record.causes[cause])))}
+        {tick('holding', holdingMessages, toggleHolding, 'Holding messages', 'Tells the customer we are looking into it, if staff have not decided in time.')}
+      </div>
+    </Card>
+  );
+}
+
 function Languages({ checked, isAdmin, busy, onSave }) {
   function toggle(code) {
     if (checked.includes(code)) onSave(checked.filter((other) => other !== code));
@@ -94,6 +151,7 @@ function Languages({ checked, isAdmin, busy, onSave }) {
 
 export default function Settings() {
   const { data: settings, error, setData } = useLoad(getSettings);
+  const { data: record } = useLoad(getAutomation);
   const isAdmin = useAuth().user.role === 'admin';
   const waiting = useWaiting();
   const { busy, error: saveError, run } = useAction();
@@ -126,14 +184,15 @@ export default function Settings() {
         title="Pilot mode"
         on={settings.pilotMode}
         disabled={!isAdmin || busy}
-        onText="On. Staff approve every message."
-        offText="Off. Routine messages are sent without approval."
+        onText="On. Staff approve every delay update."
+        offText="Off. The kinds of delay ticked below are sent without approval."
         turnOn="Start the pilot"
         turnOff="End the pilot"
-        askOn="Turn pilot mode on? Staff will have to approve every new message."
-        askOff="End the pilot? The agent will then send routine messages to customers without asking anyone."
+        askOn="Turn pilot mode on? Staff will have to approve every delay update that has not gone out yet."
+        askOff={endPilotText(settings, record)}
         onChange={(pilotMode) => saveNow({ pilotMode })}
       />
+      <Automation settings={settings} record={record} isAdmin={isAdmin} busy={busy} onSave={saveNow} />
       <Limits settings={settings} isAdmin={isAdmin} onSave={save} />
       <Languages checked={settings.checkedLanguages} isAdmin={isAdmin} busy={busy} onSave={(checkedLanguages) => saveNow({ checkedLanguages })} />
     </section>

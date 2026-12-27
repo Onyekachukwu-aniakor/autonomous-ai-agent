@@ -1,4 +1,5 @@
 import Settings from '../../models/Settings.js';
+import { clearAlert } from './alert.service.js';
 
 export const getSettings = () => Settings.load();
 
@@ -6,9 +7,12 @@ export const getSettings = () => Settings.load();
 // do not undo each other.
 export async function updateSettings(changes, userId) {
   await Settings.load();
-  return Settings.findOneAndUpdate(
+  const endsPilot = changes.pilotMode === false;
+  const settings = await Settings.findOneAndUpdate(
     { _id: 'global' },
-    { $set: { ...changes, updatedBy: userId } },
+    { $set: { ...changes, updatedBy: userId, ...(endsPilot && { automationSince: new Date() }) } },
     { returnDocument: 'after', runValidators: true },
   );
+  if (endsPilot) await clearAlert('automation_stopped');
+  return settings;
 }

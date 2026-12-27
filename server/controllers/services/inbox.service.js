@@ -1,7 +1,9 @@
 import Customer from '../../models/Customer.js';
 import DelayCase from '../../models/DelayCase.js';
+import Outbox from '../../models/Outbox.js';
 import { email as provider } from '../integrations/email/index.js';
 import * as ownDesk from '../integrations/helpdesk/ownDesk.js';
+import { recordFailure } from './automation.service.js';
 import { takeOver } from './closing.service.js';
 import { emailText } from './emailText.js';
 import { addNote, callEmail, caseOfTicket, syncTicket } from './ticket.service.js';
@@ -106,6 +108,8 @@ async function notDelivered(type, data) {
   if (!delayCase) return null;
   if (problem) await forgetNotified(delayCase, ticket);
   await takeOver(delayCase._id);
+  const latest = await Outbox.findOne({ delayCase: delayCase._id, action: 'public_reply', status: 'sent' }).sort({ sentAt: -1 }).select('automatic').lean();
+  if (latest?.automatic) await recordFailure(latest._id);
   return null;
 }
 

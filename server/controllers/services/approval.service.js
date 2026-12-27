@@ -9,6 +9,7 @@ import { approvalReasons } from '../policies/approvalRules.js';
 import { inCheckedLanguage } from '../policies/contactRules.js';
 import { localDate, newEtaOf } from '../policies/delayRules.js';
 import { checkFinalText } from '../policies/factCheck.js';
+import { takeSlot } from './automation.service.js';
 import { caseSummary } from './case.service.js';
 import { countSent, messageKey, publishSend, queueMessage, saveMessage } from './outbox.service.js';
 import { paginate } from './paginate.js';
@@ -33,9 +34,9 @@ const moveCase = async ({ _id, stage, factsKey }, changes) =>
   (await DelayCase.updateOne({ _id, status: 'open', stage, factsKey }, changes)).matchedCount === 1;
 
 // Saved first, so a crash in between leaves something the next check can finish.
-async function release(delayCase, message) {
+async function release(delayCase, message, automatic = false) {
   const payload = { ...message, factsKey: delayCase.factsKey, etaVersion: delayCase.etaVersion };
-  const saved = await saveMessage({ delayCase, type: 'delay_update', payload });
+  const saved = await saveMessage({ delayCase, type: 'delay_update', payload, automatic });
   if (!(await moveCase(delayCase, { stage: 'ready_to_send' }))) return false;
   if (saved) await publishSend(saved);
   return true;
@@ -49,16 +50,16 @@ function holdingMessage({ customer, order }, settings) {
 }
 
 async function openApproval(delayCase, message, reasons, settings) {
-  const { _id, factsKey, etaVersion } = delayCase;
+  const { _id, factsKey, etaVersion, cause } = delayCase;
   // One left over from before the parcel changed.
   await Approval.updateMany({ delayCase: _id, status: 'pending', factsKey: { $ne: factsKey } }, { status: 'withdrawn' });
 
   const run = await AgentRun.findOne({ threadId: `${_id}:${factsKey}` }).select('_id').lean();
-  const holdingDueAt = settings.pilotMode ? null : new Date(Date.now() + settings.approvalTimeoutMinutes * MINUTE);
+  const holdingDueAt = settings.pilotMode || !settings.holdingMessages ? null : new Date(Date.now() + settings.approvalTimeoutMinutes * MINUTE);
   const { text: draft, english, language } = message;
   try {
     await Approval.create({
-      delayCase: _id, agentRun: run._id, reasons, draft, english, language, factsKey, etaVersion,
+      delayCase: _id, agentRun: run._id, reasons, cause, draft, english, language, factsKey, etaVersion,
       ...(holdingDueAt && { holdingMessageDueAt: holdingDueAt }),
     });
   } catch (error) {
@@ -73,7 +74,7 @@ async function openApproval(delayCase, message, reasons, settings) {
   if (holdingDueAt) {
     // It waits in the outbox. The send gate cancels it if staff answer first.
     const payload = { ...holdingMessage(delayCase, settings), factsKey, etaVersion };
-    await queueMessage({ delayCase, type: 'holding', payload, sendAfter: holdingDueAt });
+    await queueMessage({ delayCase, type: 'holding', payload, sendAfter: holdingDueAt, automatic: true });
   }
   return 'awaiting_approval';
 }
@@ -96,8 +97,9 @@ export async function decideNextStep(caseId) {
 
   const message = inCheckedLanguage(draft, settings);
   const reasons = approvalReasons({ settings, totalPence: order.totalPence, cause, english: draft.english });
+  if (!reasons.length && !(await takeSlot(messageKey(caseId, 'delay_update', etaVersion), settings.autoDailyLimit))) reasons.push('daily_limit');
   if (reasons.length) return openApproval(delayCase, message, reasons, settings);
-  return (await release(delayCase, message)) ? 'ready_to_send' : 'changed';
+  return (await release(delayCase, message, true)) ? 'ready_to_send' : 'changed';
 }
 
 // Carries out an approval. Safe to repeat.

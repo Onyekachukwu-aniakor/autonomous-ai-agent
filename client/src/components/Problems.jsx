@@ -6,6 +6,7 @@ import { useLoad } from '../hooks/useLoad.js';
 import { Button, ErrorText, List } from './ui.jsx';
 
 const TITLES = {
+  automation_stopped: 'Automatic messages were stopped',
   schedule_stopped: 'The 30-minute parcel check has stopped',
   job_failed: 'A background job failed',
   helpdesk_down: 'Tickets are not working',

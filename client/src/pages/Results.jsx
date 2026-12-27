@@ -3,11 +3,9 @@ import { getMetrics } from '../api/admin.js';
 import { Card, ErrorText, Pills } from '../components/ui.jsx';
 import { percent } from '../format.js';
 import { useLoad } from '../hooks/useLoad.js';
+import { REVIEW, add, meetsTarget } from '../review.js';
 
 const PERIODS = [[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days'], [0, 'Everything']];
-const REVIEW = { decisions: 100, unchanged: 0.95 };
-
-const add = (counts) => Object.values(counts).reduce((sum, count) => sum + count, 0);
 const dollars = (amount) => `$${amount.toFixed(amount > 0 && amount < 1 ? 3 : 2)}`;
 
 const Figure = ({ title, value, about, rows }) => (
@@ -29,7 +27,7 @@ const Figure = ({ title, value, about, rows }) => (
 function reviewText(decisions) {
   const total = add(decisions);
   const target = `To consider raising the high-value amount to £150, staff should have decided at least ${REVIEW.decisions} messages and approved at least ${REVIEW.unchanged * 100}% unchanged.`;
-  const ready = total >= REVIEW.decisions && decisions.unchanged / total >= REVIEW.unchanged;
+  const ready = meetsTarget(decisions);
   return `${target} So far: ${total} decided, ${decisions.unchanged} approved unchanged. ${ready ? 'This target is met, so an admin can decide after the pilot.' : 'This target is not met yet.'}`;
 }
 
@@ -68,6 +66,7 @@ export default function Results() {
                 ['Approved after editing', data.decisions.edited],
                 ['Rejected', data.decisions.rejected],
                 ['Messages sent by the agent', data.messages],
+                ['Of those, sent without approval', data.automatic],
               ]}
             />
             <Figure

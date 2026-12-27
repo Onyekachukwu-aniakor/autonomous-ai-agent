@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { APPROVAL_STATUSES } from './constants.js';
+import { APPROVAL_STATUSES, CAUSES } from './constants.js';
 
 const { ObjectId } = mongoose.Schema.Types;
 
@@ -8,9 +8,11 @@ const approvalSchema = new mongoose.Schema(
     delayCase: { type: ObjectId, ref: 'DelayCase', required: true },
     agentRun: { type: ObjectId, ref: 'AgentRun', required: true },
     reasons: {
-      type: [{ type: String, enum: ['high_value', 'refund', 'unclear_cause', 'pilot'] }],
+      type: [{ type: String, enum: ['high_value', 'refund', 'unclear_cause', 'pilot', 'not_automatic', 'daily_limit'] }],
       validate: { validator: (list) => list.length > 0, message: 'A reason is required' },
     },
+    // Shows which kinds of delay staff approve unchanged.
+    cause: { type: String, enum: CAUSES },
     // The exact text to be sent, with an English version for staff.
     draft: { type: String, required: true },
     english: String,

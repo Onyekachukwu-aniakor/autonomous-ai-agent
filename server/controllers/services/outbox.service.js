@@ -35,13 +35,13 @@ export async function publishTicketUpdate({ _id, ticketDue }) {
 
 // Saves a message to be sent. The key allows one of each type per ETA version.
 // A cancelled one was never sent, so newer wording may take its place.
-export async function saveMessage({ delayCase, type, payload, sendAfter = new Date() }) {
+export async function saveMessage({ delayCase, type, payload, sendAfter = new Date(), automatic = false }) {
   const idempotencyKey = messageKey(delayCase._id, type, payload.etaVersion);
   try {
     return await Outbox.findOneAndUpdate(
       { idempotencyKey, status: { $ne: 'sent' } },
       {
-        $set: { payload, sendAfter, status: 'pending' },
+        $set: { payload, sendAfter, status: 'pending', automatic },
         $setOnInsert: { delayCase: delayCase._id, action: 'public_reply', messageType: type },
         $unset: { reason: 1 },
       },

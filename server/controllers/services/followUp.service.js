@@ -30,6 +30,7 @@ export async function queueFinalMessage(delayCase, shipment, today) {
   await queueMessage({
     delayCase,
     type,
+    automatic: true,
     payload: { text: write(language), english: write('en'), language, factsKey: delayCase.factsKey, etaVersion },
   });
 }

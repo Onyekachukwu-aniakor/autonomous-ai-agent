@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TRANSLATED_LANGUAGES } from '../models/constants.js';
+import { CLEAR_CAUSES, TRANSLATED_LANGUAGES } from '../models/constants.js';
 
 const wholeNumber = (min, max) => z.number().int().min(min).max(max);
 const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a 24-hour time such as 21:00');
@@ -16,6 +16,9 @@ export const settingsBody = z
     quietHoursEnd: clockTime,
     maxMessagesPerDelivery: wholeNumber(1, 20),
     pilotMode: z.boolean(),
+    autoCauses: z.array(z.enum(CLEAR_CAUSES)).transform((causes) => [...new Set(causes)]),
+    autoDailyLimit: wholeNumber(1, 1000),
+    holdingMessages: z.boolean(),
     offSwitch: z.boolean(),
     checkedLanguages: z.array(z.enum(TRANSLATED_LANGUAGES)).transform((codes) => [...new Set(codes)]),
   })

@@ -131,6 +131,9 @@ describe('settings', () => {
       quietHoursEnd: '08:00',
       maxMessagesPerDelivery: 3,
       pilotMode: true,
+      autoCauses: [],
+      autoDailyLimit: 5,
+      holdingMessages: false,
       offSwitch: false,
     });
   });

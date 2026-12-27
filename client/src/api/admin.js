@@ -9,6 +9,7 @@ export const updateUser = (id, changes) => call(api.patch(`/users/${id}`, change
 
 export const getMetrics = (params) => call(api.get('/metrics', { params }));
 export const getDashboard = () => call(api.get('/metrics/dashboard'));
+export const getAutomation = () => call(api.get('/metrics/automation'));
 export const getWaiting = () => call(api.get('/metrics/waiting'));
 
 export const listAlerts = () => call(api.get('/alerts', { params: { limit: 100 } }));

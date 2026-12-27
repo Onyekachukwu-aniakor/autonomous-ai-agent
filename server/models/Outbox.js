@@ -32,6 +32,8 @@ const outboxSchema = new mongoose.Schema(
       enum: ['pending', 'sent', 'cancelled'],
       default: 'pending',
     },
+    automatic: { type: Boolean, default: false }, // nobody approved it
+    failedAt: Date, // an automatic message that went wrong
     attempts: { type: Number, default: 0 },
     // Why it is waiting, was cancelled or last failed.
     reason: String,

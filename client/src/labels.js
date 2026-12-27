@@ -30,6 +30,8 @@ export const REASONS = {
   high_value: 'High-value order',
   unclear_cause: 'The cause is not clear',
   refund: 'Mentions a refund',
+  not_automatic: 'This kind of delay is not automatic yet',
+  daily_limit: 'Today’s limit for automatic messages is reached',
 };
 
 export const CLOSED = {

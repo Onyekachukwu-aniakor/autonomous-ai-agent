@@ -4,8 +4,10 @@ import DelayCase from '../../models/DelayCase.js';
 import Outbox from '../../models/Outbox.js';
 import Settings from '../../models/Settings.js';
 import Ticket from '../../models/Ticket.js';
+import { CLEAR_CAUSES } from '../../models/constants.js';
 import { email } from '../integrations/email/index.js';
 import { openProblems } from './alert.service.js';
+import { countToday } from './automation.service.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -77,12 +79,20 @@ export const countOutcomes = (days) =>
 
 export async function getMetrics({ days }) {
   const during = since(days);
-  const [cases, decisions, allDecisions, messages, agent] = await Promise.all([
+  const sent = { action: 'public_reply', status: 'sent', ...during('sentAt') };
+  const [cases, decisions, allDecisions, messages, automatic, agent] = await Promise.all([
     countOutcomes(days),
     countDecisions(during('decidedAt')),
     countDecisions({}), // the £150 review looks at the whole pilot
-    Outbox.countDocuments({ action: 'public_reply', status: 'sent', ...during('sentAt') }),
+    Outbox.countDocuments(sent),
+    Outbox.countDocuments({ ...sent, automatic: true }),
     agentUse(during('createdAt')),
   ]);
-  return { cases, decisions, allDecisions, messages, agent };
+  return { cases, decisions, allDecisions, messages, automatic, agent };
+}
+
+// What an admin looks at before letting a kind of delay go out without approval.
+export async function getAutomation() {
+  const [decisions, today, ...causes] = await Promise.all([countDecisions({}), countToday(), ...CLEAR_CAUSES.map((cause) => countDecisions({ cause }))]);
+  return { decisions, today, causes: Object.fromEntries(CLEAR_CAUSES.map((cause, i) => [cause, causes[i]])) };
 }

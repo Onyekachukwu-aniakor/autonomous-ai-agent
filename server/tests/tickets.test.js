@@ -20,7 +20,7 @@ import Ticket from '../models/Ticket.js';
 import User from '../models/User.js';
 import WebhookEvent from '../models/WebhookEvent.js';
 import app from '../server.js';
-import { customerWrites, day, deliver, emails, investigate, job, lateCase, load, message, send, setSettings, slip, words } from './helpers/lateCase.js';
+import { AUTOMATIC, customerWrites, day, deliver, emails, investigate, job, lateCase, load, message, send, setSettings, slip, words } from './helpers/lateCase.js';
 import { useDatabase } from './helpers/useDatabase.js';
 
 vi.mock('../controllers/integrations/qstash/index.js', () => ({ publishJob: vi.fn() }));
@@ -33,7 +33,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   vi.spyOn(console, 'error').mockImplementation(() => {});
   env.RESEND_WEBHOOK_SECRET = SECRET;
-  await setSettings({ pilotMode: false, quietHoursStart: '00:00', quietHoursEnd: '00:00' });
+  await setSettings({ ...AUTOMATIC });
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -430,6 +430,7 @@ describe('emails that do not arrive', () => {
     const saved = await load(id);
     expect(saved.stage).toBe('with_staff');
     expect(saved.firstNotifiedAt).toBeUndefined();
+    expect((await message()).failedAt).toBeInstanceOf(Date); // counts towards the automatic stop
   });
 
   it('are found by their ID if Resend leaves out the tags', async () => {

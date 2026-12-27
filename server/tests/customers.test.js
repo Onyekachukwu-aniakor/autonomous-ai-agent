@@ -88,7 +88,7 @@ describe('changing a customer', () => {
   });
 
   it('cancels a waiting holding message', async () => {
-    await setSettings({ pilotMode: false });
+    await setSettings({ pilotMode: false, holdingMessages: true });
     const { id } = await lateCase({ totalPence: 9000 });
     await decideNextStep(id);
     expect((await message('holding')).status).toBe('pending');

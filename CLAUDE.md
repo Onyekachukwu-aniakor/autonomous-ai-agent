@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and email), 10 (dashboard) and 11 (testing) are done. Phase 12 (pilot) has started: 17TRACK tracking and spreadsheet upload are built, and the remaining steps are in project-scope.md. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, parcels (`shipments`), approvals, customers, incidents, tickets, settings, metrics, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. Resend's webhook brings customers' emails, which hand cases to staff. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Email is real. On the live site `EMAIL_TEST_TO` was removed on 27 December 2026, so approved messages go to the address on the order. The client opens on a dashboard and has pages for approvals, tickets, parcels, late parcels (cases), adding orders (admins), customers, incidents, results, settings, staff, status and your own account.
+Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and email), 10 (dashboard) and 11 (testing) are done. Phase 12 (pilot) has started: 17TRACK tracking and spreadsheet upload are built, and the remaining steps are in project-scope.md. Phase 13 (automation) is built but switched off: staff still approve every delay update. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, parcels (`shipments`), approvals, customers, incidents, tickets, settings, metrics, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. Resend's webhook brings customers' emails, which hand cases to staff. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Email is real. On the live site `EMAIL_TEST_TO` was removed on 27 December 2026, so approved messages go to the address on the order. The client opens on a dashboard and has pages for approvals, tickets, parcels, late parcels (cases), adding orders (admins), customers, incidents, results, settings, staff, status and your own account.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -110,6 +110,15 @@ Stages: `investigated` → (`awaiting_approval`) → `ready_to_send` → `notifi
 - **The 30-minute check also finishes whatever a crash or lost job left behind** (`continueCases()`, `sendDueMessages()`), so a delayed job is for punctuality only.
 - **Customers get English unless their language is in the `checkedLanguages` setting.** `templateText.js` is copied from `business-rules.md`, and a test compares them.
 - **Edited messages are checked by `checkFinalText()`** when staff approve them and again in the gate.
+
+## Automatic sending (phase 13)
+
+Built, and off until an admin ends the pilot and ticks a kind of delay (`autoCauses`). `approvalReasons()` holds the rules.
+
+- **`takeSlot()` in `automation.service.js` counts a message towards the daily limit** in one atomic update. Do not count first and then save.
+- **`automatic` on an outbox message means nobody approved it.** The gate runs `approvalReasons()` on such a delay update again, so a setting changed overnight still counts.
+- **`recordFailure()` turns pilot mode back on after 3 failures in 24 hours**, counted from `automationSince`, and raises `automation_stopped`. An admin clears it by hand or by ending the pilot again.
+- Tests that need automatic sending use `AUTOMATIC` from `tests/helpers/lateCase.js`.
 
 ## Tickets and email
 

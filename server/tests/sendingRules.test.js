@@ -8,7 +8,7 @@ import { checkFinalText } from '../controllers/policies/factCheck.js';
 import { checkMessage } from '../controllers/policies/sendGate.js';
 
 describe('approval rules', () => {
-  const routine = { settings: { pilotMode: false, highValuePence: 5000 }, totalPence: 4999, cause: 'weather', english: 'Late because of snow.' };
+  const routine = { settings: { pilotMode: false, autoCauses: ['weather'], highValuePence: 5000 }, totalPence: 4999, cause: 'weather', english: 'Late because of snow.' };
 
   it.each([
     ['a routine update', {}, []],
@@ -16,7 +16,8 @@ describe('approval rules', () => {
     ['an unknown cause', { cause: 'unknown' }, ['unclear_cause']],
     ['a damaged parcel', { cause: 'lost_or_damaged' }, ['unclear_cause']],
     ['a refund', { english: 'We will refund you.' }, ['refund']],
-    ['the pilot', { settings: { pilotMode: true, highValuePence: 5000 } }, ['pilot']],
+    ['the pilot', { settings: { pilotMode: true, autoCauses: ['weather'], highValuePence: 5000 } }, ['pilot']],
+    ['a kind of delay not switched on yet', { cause: 'customs_hold' }, ['not_automatic']],
     ['several at once', { totalPence: 9000, cause: 'unknown' }, ['high_value', 'unclear_cause']],
   ])('%s', (name, change, expected) => {
     expect(approvalReasons({ ...routine, ...change })).toEqual(expected);
@@ -109,7 +110,7 @@ describe('the send gate', () => {
     shipment: { status: 'in_transit', promisedDate: '2027-02-28', etaDate: '2027-03-04' },
     customer: { firstName: 'Ada', timeZone: 'Europe/London', acceptsUpdates: true },
     order: { orderNumber: 'O-1' },
-    settings: { offSwitch: false, pilotMode: false, maxMessagesPerDelivery: 3, quietHoursStart: '21:00', quietHoursEnd: '08:00', silentParcelHours: 48, checkedLanguages: [] },
+    settings: { offSwitch: false, pilotMode: false, autoCauses: ['weather'], highValuePence: 5000, holdingMessages: true, maxMessagesPerDelivery: 3, quietHoursStart: '21:00', quietHoursEnd: '08:00', silentParcelHours: 48, checkedLanguages: [] },
     sentCount: 2,
     now: NOON,
   };
@@ -131,6 +132,16 @@ describe('the send gate', () => {
     ['the message limit', { sentCount: 3 }, { action: 'cancel', nextStage: 'notified' }],
     ['quiet hours', { now: new Date('2027-03-01T23:00:00Z') }, { action: 'wait', until: new Date('2027-03-02T08:00:00Z') }],
   ])('stops for %s', (name, change, expected) => expect(gate(change)).toMatchObject(expected));
+
+  it.each([
+    ['the pilot is back on', { settings: { pilotMode: true } }],
+    ['that kind of delay is no longer automatic', { settings: { autoCauses: [] } }],
+    ['the order now counts as high-value', { settings: { highValuePence: 1000 } }],
+  ])('asks staff after all when %s, but only if nobody approved it', (name, change) => {
+    const about = { ...change, delayCase: { cause: 'weather' }, order: { totalPence: 2000 } };
+    expect(gate({ ...about, message: { automatic: true } })).toMatchObject({ action: 'cancel', nextStage: 'investigated' });
+    expect(gate(about).action).toBe('send');
+  });
 
   const final = (messageType, text, shipment) => ({ message: { messageType, payload: { text, language: 'en', factsKey: 'k', etaVersion: 2 } }, delayCase: { stage: 'notified' }, shipment: { etaVersion: 2, ...shipment } });
   const arrived = final('delivered', 'O-1 has been delivered.', { status: 'delivered' });
@@ -157,5 +168,6 @@ describe('the send gate', () => {
     expect(gate({ ...holding, delayCase: { stage: 'awaiting_approval' } }).action).toBe('send');
     expect(gate({ ...holding, delayCase: { stage: 'ready_to_send' } }).action).toBe('cancel');
     expect(gate({ ...holding, delayCase: { stage: 'awaiting_approval' }, settings: { pilotMode: true } }).action).toBe('cancel');
+    expect(gate({ ...holding, delayCase: { stage: 'awaiting_approval' }, settings: { holdingMessages: false } }).action).toBe('cancel');
   });
 });

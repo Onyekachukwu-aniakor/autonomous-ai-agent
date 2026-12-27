@@ -139,7 +139,7 @@ describe('deleting a customer’s data', () => {
 describe('settings', () => {
   const settings = {
     silentParcelHours: 48, highValuePence: 5000, incidentMinParcels: 5, incidentWindowHours: 24, maxMessagesPerDelivery: 3, approvalTimeoutMinutes: 60,
-    quietHoursStart: '21:00', quietHoursEnd: '08:00', pilotMode: true, offSwitch: false, checkedLanguages: [],
+    quietHoursStart: '21:00', quietHoursEnd: '08:00', pilotMode: true, autoCauses: [], autoDailyLimit: 5, holdingMessages: false, offSwitch: false, checkedLanguages: [],
   };
 
   it('saves only what was changed, and turns pounds into pence', async () => {
@@ -150,5 +150,21 @@ describe('settings', () => {
     await press('Save');
     expect(await screen.findByText('Saved')).toBeVisible();
     expect(sent(requests, 'PATCH /settings')[0].body).toEqual({ highValuePence: 14_999 });
+  });
+
+  it('shows how near automatic sending is, and warns before the pilot ends too early', async () => {
+    const some = (unchanged) => ({ unchanged, edited: 0, rejected: 0 });
+    const record = { decisions: some(12), today: 0, causes: { weather: some(9), carrier_backlog: some(3), customs_hold: some(0), failed_attempt: some(0), address_problem: some(0) } };
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const requests = open('/settings', { user: admin, routes: { 'GET /settings': { settings }, 'GET /metrics/automation': record, 'PATCH /settings': ({ body }) => ({ settings: { ...settings, ...body } }) } });
+    expect(await screen.findByText('Not ready yet')).toBeVisible();
+    await press('End the pilot');
+    expect(confirm.mock.calls[0][0]).toMatch(/still need approval.*not met yet/);
+    expect(sent(requests, 'PATCH /settings')).toHaveLength(0);
+
+    await userEvent.click(screen.getByLabelText(/^Weather/));
+    expect(await screen.findByLabelText(/^Weather/)).toBeChecked();
+    expect(sent(requests, 'PATCH /settings')[0].body).toEqual({ autoCauses: ['weather'] });
+    confirm.mockRestore();
   });
 });

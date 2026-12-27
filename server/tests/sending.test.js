@@ -15,7 +15,7 @@ import JobRun from '../models/JobRun.js';
 import Outbox from '../models/Outbox.js';
 import Ticket from '../models/Ticket.js';
 import app from '../server.js';
-import { HOUR, STAFF, approve, customerWrites, day, deliver, emails, investigate, job, lateCase, load, message, send, setSettings, slip, words } from './helpers/lateCase.js';
+import { AUTOMATIC, HOUR, STAFF, approve, customerWrites, day, deliver, emails, investigate, job, lateCase, load, message, send, setSettings, slip, words } from './helpers/lateCase.js';
 import { useDatabase } from './helpers/useDatabase.js';
 
 vi.mock('../controllers/integrations/qstash/index.js', () => ({ publishJob: vi.fn() }));
@@ -25,8 +25,7 @@ useDatabase();
 beforeEach(async () => {
   vi.clearAllMocks();
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  // Quiet hours that never apply, so these pass at any time of day.
-  await setSettings({ pilotMode: false, quietHoursStart: '00:00', quietHoursEnd: '00:00' });
+  await setSettings({ ...AUTOMATIC });
 });
 afterEach(() => vi.restoreAllMocks());
 

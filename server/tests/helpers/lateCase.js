@@ -18,6 +18,7 @@ import Outbox from '../../models/Outbox.js';
 import Settings from '../../models/Settings.js';
 import Shipment from '../../models/Shipment.js';
 import Ticket from '../../models/Ticket.js';
+import { CLEAR_CAUSES } from '../../models/constants.js';
 import app from '../../server.js';
 
 // One late parcel, T1, taken through the steps after an investigation.
@@ -25,6 +26,10 @@ export const HOUR = 3_600_000;
 export const STAFF = '6'.repeat(24);
 export const day = (offset) => new Date(Date.now() + offset * 24 * HOUR).toISOString().slice(0, 10);
 export const words = (date) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+
+// After the pilot, with every clear cause automatic. The quiet hours never apply, so
+// tests pass at any time of day.
+export const AUTOMATIC = { pilotMode: false, autoCauses: CLEAR_CAUSES, autoDailyLimit: 1000, holdingMessages: true, quietHoursStart: '00:00', quietHoursEnd: '00:00' };
 
 export const setSettings = async (values) => {
   await Settings.load();

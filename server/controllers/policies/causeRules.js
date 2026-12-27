@@ -13,9 +13,6 @@ const PATTERNS = [
 // five separate problems, not one incident.
 export const SHARED_CAUSES = ['weather', 'carrier_backlog', 'customs_hold'];
 
-// Clear enough to tell a customer. The others need staff to look first.
-export const CLEAR_CAUSES = ['weather', 'carrier_backlog', 'customs_hold', 'failed_attempt', 'address_problem'];
-
 // Everyday words that would tell a customer about each cause.
 export const CAUSE_WORDS = {
   weather: /\b(weather|snow\w*|storms?|flood\w*|ice|icy|winds?)\b/i,

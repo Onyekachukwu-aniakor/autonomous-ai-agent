@@ -1,3 +1,4 @@
+import { approvalReasons } from './approvalRules.js';
 import { inCheckedLanguage, quietUntil } from './contactRules.js';
 import { findDelay, localDate, newEtaOf } from './delayRules.js';
 import { checkFinalText } from './factCheck.js';
@@ -40,7 +41,7 @@ export function checkMessage({ message, delayCase, shipment, customer, order, se
   if (delayCase.status !== 'open') return cancel('The case is closed');
   if (delayCase.factsKey !== payload.factsKey) return cancel('The parcel changed after this was written');
   if (delayCase.stage === 'with_staff') return cancel('Staff have taken over the case');
-  if (type === 'holding' && settings.pilotMode) return cancel('Holding messages are off during the pilot');
+  if (type === 'holding' && (settings.pilotMode || !settings.holdingMessages)) return cancel('Holding messages are off');
   if (EARLY_STAGES[type].includes(delayCase.stage)) return hold('The case is not ready yet');
   if (delayCase.stage !== READY_STAGE[type]) return cancel('No longer needed');
 
@@ -59,6 +60,12 @@ export function checkMessage({ message, delayCase, shipment, customer, order, se
   if (!customer.acceptsUpdates) return cancel('The customer has opted out of updates', next('investigated'));
   if (type !== 'delivered' && sentCount >= settings.maxMessagesPerDelivery) {
     return cancel('The message limit is reached', next('notified'));
+  }
+  // Settings may have changed since it was released, such as pilot mode coming back on.
+  if (type === 'delay_update' && message.automatic) {
+    const { totalPence } = order;
+    const reasons = approvalReasons({ settings, totalPence, cause: delayCase.cause, english: payload.english });
+    if (reasons.length) return cancel('This now needs approval', { nextStage: 'investigated' });
   }
   const until = quietUntil(now, timeZone, settings);
   if (until) return { action: 'wait', until, reason: 'Quiet hours' };

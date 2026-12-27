@@ -1,4 +1,4 @@
-import { CLEAR_CAUSES } from '../policies/causeRules.js';
+import { CLEAR_CAUSES } from '../../models/constants.js';
 import { LANGUAGES } from './templates.js';
 
 const REASONS = {

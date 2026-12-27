@@ -19,7 +19,7 @@ import Order from '../models/Order.js';
 import Shipment from '../models/Shipment.js';
 import Ticket from '../models/Ticket.js';
 import app from '../server.js';
-import { day, job, setSettings, STAFF } from './helpers/lateCase.js';
+import { AUTOMATIC, day, job, setSettings, STAFF } from './helpers/lateCase.js';
 import { useDatabase } from './helpers/useDatabase.js';
 
 vi.mock('../controllers/integrations/qstash/index.js', () => ({ publishJob: vi.fn() }));
@@ -70,7 +70,7 @@ beforeEach(async () => {
     if (unlucky()) crash();
     return result;
   });
-  await setSettings({ pilotMode: false, quietHoursStart: '00:00', quietHoursEnd: '00:00', incidentMinParcels: 50 });
+  await setSettings({ ...AUTOMATIC, incidentMinParcels: 50 });
 });
 afterEach(() => vi.restoreAllMocks());
 

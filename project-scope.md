@@ -159,7 +159,8 @@ If many parcels are late for the same reason, the cause is investigated once as 
 | Routine delay with a clear cause | Send automatically |
 | Refund, high-value order, or unclear cause | Pause for staff approval |
 | No staff response within 1 hour | Send a safe holding message |
-| Pilot phase | Staff approve every message; the holding message is off |
+| Pilot phase | Staff approve every delay update; the holding message is off |
+| After the pilot | Automatic only for the kinds of delay an admin has switched on, up to a daily limit; 3 failures in 24 hours bring the pilot back |
 
 ### Before any customer message is sent
 
@@ -289,6 +290,13 @@ Fluent speakers have since confirmed the French, Igbo, Hausa and Yoruba wording.
 1. Whether fluent speakers are happy with the French, Hausa and Yoruba email subjects, which follow the Igbo pattern
 
 Decided on 25 December 2026: 17TRACK follows the parcels; orders come from a spreadsheet uploaded by an admin, with WooCommerce as a possible later step; Vercel Pro is bought just before the first real customer. Personal data goes after 12 months, while order numbers, items and amounts stay without a name; the pilot keeps the present Resend account; fluent speakers are available.
+
+## Automation steps
+
+- [x] Switch for each kind of delay, daily limit, readiness figures and automatic stop, built and all off (27 December 2026)
+- [ ] 100 messages decided by staff, at least 95% approved unchanged
+- [ ] End the pilot with one kind of delay switched on, then add the others one at a time
+- [ ] Review raising the high-value amount to £150
 
 ## Pilot steps
 

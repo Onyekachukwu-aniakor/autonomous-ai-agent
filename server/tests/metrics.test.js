@@ -40,6 +40,7 @@ describe('results', () => {
       decisions: { unchanged: 0, edited: 0, rejected: 0 },
       allDecisions: { unchanged: 0, edited: 0, rejected: 0 },
       messages: 0,
+      automatic: 0,
       agent: { runs: 0, costUsd: 0, backup: 0, failed: 0, cases: 0 },
     });
   });
