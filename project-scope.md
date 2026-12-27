@@ -294,7 +294,7 @@ Decided on 25 December 2026: 17TRACK follows the parcels; orders come from a spr
 
 - [x] 17TRACK connection and spreadsheet upload, built and tested against a pretend 17TRACK
 - [x] `TRACK17_API_KEY` in the Vercel server project, and the code live
-- [ ] Get 17TRACK's webhook working. Its test button fails before reaching our server, but the 30-minute check works without it. Address: `https://delivery-delay-agent-server.vercel.app/api/webhooks/17track`
+- [x] 17TRACK's webhook, on since 27 December 2026. Address: `https://api.ogbakoumuigbodudley.com/api/webhooks/17track`. 17TRACK's test could not reach the `vercel.app` address, so the server also has this one (a CNAME record named `api` in Namecheap); keep that record. The 30-minute check stays as a backup
 - [ ] Try up to 3 real parcels, including one from each courier in use
 - [x] Setup for a separate live database (`npm run setup-live`), tested against a temporary one
 - [x] Create the live cluster and run the setup (27 December 2026). It is a second free cluster, with Flex to follow once the app is in wider use
