@@ -1,6 +1,6 @@
 # Project Scope: AI Delivery Delay Agent
 
-**Status:** phases 1 to 11 are done, and the agent meets the quality bar. Real email works both ways, but goes only to a test address for now.
+**Status:** phases 1 to 11 are done, and the agent meets the quality bar. Real email works both ways, and on the live site it goes to the address on the order.
 
 ## Goal
 
@@ -306,6 +306,6 @@ Decided on 25 December 2026: 17TRACK follows the parcels; orders come from a spr
 - [x] Igbo checked by a fluent speaker, with its own email subject. All four languages were ticked in Settings on 27 December 2026
 - [x] French, Hausa and Yoruba confirmed by fluent speakers, with no corrections
 - [x] Email subjects in French, Hausa and Yoruba
-- [ ] Remove `EMAIL_TEST_TO`, last of all. The user asked to be reminded of this once everything else is done
+- [x] Remove `EMAIL_TEST_TO` from the live server (27 December 2026). Emails now go to the address on each order
 
 17TRACK gives a new account 200 parcels once, not every month. Each new tracking number uses one.
