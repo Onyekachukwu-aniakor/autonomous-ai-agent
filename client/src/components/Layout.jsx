@@ -19,7 +19,7 @@ function Logo({ small }) {
         <path d="M9 15l10-5 10 5v10l-10 5-10-5z" fill="#fff" />
         <path d="M9 15l10 5 10-5M19 20v10" stroke="var(--van)" strokeWidth="2" fill="none" />
       </svg>
-      <span className={small ? 'max-w-24 sm:max-w-none' : ''}>AI Delivery Delay Agent</span>
+      <span className={small ? 'max-w-24 min-w-0 overflow-hidden sm:max-w-none' : ''}>AI Delivery Delay Agent</span>
     </Link>
   );
 }
@@ -48,7 +48,7 @@ function Search() {
     event.currentTarget.reset();
   }
   return (
-    <form onSubmit={submit} className="order-last flex h-11 basis-full items-center gap-2 rounded-2xl border border-line bg-card px-3 text-muted focus-within:border-brand lg:order-none lg:max-w-md lg:flex-1 lg:basis-0">
+    <form onSubmit={submit} className="order-last col-span-full flex h-11 items-center gap-2 rounded-2xl border border-line bg-card px-3 text-muted focus-within:border-brand lg:order-none lg:max-w-md lg:flex-1 lg:basis-0">
       <Icon name="find" />
       <input name="find" type="search" required minLength={2} maxLength={100} aria-label="Find a parcel" placeholder="Find an order or customer" className="min-w-0 flex-1 bg-transparent text-ink outline-none" />
     </form>
@@ -128,12 +128,13 @@ export default function Layout() {
       {user && <Side user={user} data={data} open={menuOpen} onClose={closeMenu} onLeave={leave} />}
       {menuOpen && <div aria-hidden="true" onClick={closeMenu} className="fixed inset-0 z-30 bg-black/50 lg:hidden" />}
       <div className="min-w-0">
-        <header className="mx-auto flex max-w-[85rem] flex-wrap items-center gap-x-2 gap-y-3 px-4 py-4 sm:gap-x-3 sm:px-6 lg:px-9">
+        {/* Below 1024 px the name, the theme and the menu button are one grid row, so none can drop to a second line. */}
+        <header className="mx-auto grid max-w-[85rem] grid-cols-[minmax(0,auto)_auto_1fr] items-center gap-x-2 gap-y-3 px-4 py-4 sm:gap-x-3 sm:px-6 lg:flex lg:px-9">
           <div className={`min-w-0 ${user ? 'lg:hidden' : ''}`}><Logo small /></div>
           {user && <Search />}
-          <div className="ml-auto"><LookSwitch /></div>
+          <div className="lg:ml-auto"><LookSwitch /></div>
           {user && (
-            <button ref={menuButton} type="button" onClick={() => setMenuPage(menuOpen ? null : pageKey)} aria-label={label} aria-expanded={menuOpen} aria-controls="main-menu" className="relative grid size-11 cursor-pointer place-items-center rounded-2xl border border-line bg-card hover:border-brand lg:hidden">
+            <button ref={menuButton} type="button" onClick={() => setMenuPage(menuOpen ? null : pageKey)} aria-label={label} aria-expanded={menuOpen} aria-controls="main-menu" className="relative grid size-11 cursor-pointer justify-self-end place-items-center rounded-2xl border border-line bg-card hover:border-brand lg:hidden">
               <Icon name="menu" />
               {waiting > 0 && <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 min-w-5 rounded-full bg-brand px-1 text-center text-xs leading-5 font-semibold text-on-brand">{waiting}</span>}
             </button>
