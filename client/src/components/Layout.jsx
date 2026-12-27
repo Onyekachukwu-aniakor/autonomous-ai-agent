@@ -83,7 +83,7 @@ function Side({ user, data, open, onClose, onLeave }) {
           <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-tint font-semibold text-link">{initials(user.name)}</span>
           <span className="min-w-0"><span className="block truncate font-semibold">{user.name}</span>{user.role === 'admin' ? 'Admin' : 'Staff'}</span>
         </Link>
-        <button type="button" onClick={onLeave} aria-label="Log out" title="Log out" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl"><Icon name="out" /></button>
+        <button type="button" onClick={onLeave} className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl px-2 text-sm font-medium"><Icon name="out" />Log out</button>
       </div>
     </div>
   );
