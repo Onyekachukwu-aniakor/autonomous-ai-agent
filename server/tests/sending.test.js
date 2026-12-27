@@ -236,9 +236,11 @@ describe('approvals', () => {
   });
 
   it.each([
-    ['in Igbo once Igbo is checked', ['ig'], 'ig', 'Ngwaahịa ị zụrụ: O1'],
+    ['in French once checked', ['fr'], 'fr', 'Votre commande : O1'],
+    ['in Igbo once checked', ['ig'], 'ig', 'Ngwaahịa ị zụrụ: O1'],
+    ['in Hausa once checked', ['ha'], 'ha', 'Odarku: O1'],
+    ['in Yoruba once checked', ['yo'], 'yo', 'Ọjà tí ẹ rà: O1'],
     ['in English before then', [], 'ig', 'Your order O1'],
-    ['in English while a checked language has no translated subject', ['fr'], 'fr', 'Your order O1'],
   ])('has a subject %s', async (name, checkedLanguages, language, subject) => {
     await setSettings({ checkedLanguages });
     const { id } = await lateCase({ customer: { language }, language });

@@ -10,10 +10,10 @@ export function supportedLanguage(language) {
 
 export const backupTemplate = (language, hasNewEta) => TEMPLATES[language][hasNewEta ? 'withEta' : 'withoutEta'];
 
-// English until the customer's language has been checked and its subject translated.
+// English until the customer's language has been checked.
 export function emailSubject(language, orderNumber, { checkedLanguages }) {
   const base = supportedLanguage(language);
-  return fillIn((checkedLanguages.includes(base) && SUBJECTS[base]) || SUBJECTS.en, { orderNumber });
+  return fillIn(SUBJECTS[checkedLanguages.includes(base) ? base : 'en'], { orderNumber });
 }
 
 // Weekday order is unreliable in the software's Igbo, Hausa and Yoruba data, so

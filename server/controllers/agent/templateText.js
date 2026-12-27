@@ -3,7 +3,10 @@
 // admin adds them to the checkedLanguages setting.
 export const SUBJECTS = {
   en: 'Your order {orderNumber}',
+  fr: 'Votre commande : {orderNumber}',
   ig: 'Ngwaahịa ị zụrụ: {orderNumber}',
+  ha: 'Odarku: {orderNumber}',
+  yo: 'Ọjà tí ẹ rà: {orderNumber}',
 };
 
 export const TEMPLATES = {

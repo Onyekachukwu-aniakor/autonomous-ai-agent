@@ -101,13 +101,27 @@ Staff see an English version beside every message in another language, so they c
 
 ### Email subject
 
-In English, and for any language without its own subject yet:
+English:
 
 > Your order {orderNumber}
 
-In Igbo:
+French:
+
+> Votre commande : {orderNumber}
+
+Igbo:
 
 > Ngwaahịa ị zụrụ: {orderNumber}
+
+Hausa:
+
+> Odarku: {orderNumber}
+
+Yoruba:
+
+> Ọjà tí ẹ rà: {orderNumber}
+
+The French, Hausa and Yoruba subjects follow the Igbo pattern, with words from the confirmed messages below. Their speakers have not seen the subjects themselves.
 
 ### French
 

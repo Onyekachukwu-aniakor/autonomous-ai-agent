@@ -287,7 +287,7 @@ Fluent speakers have since confirmed the French, Igbo, Hausa and Yoruba wording.
 
 ## Open decisions
 
-1. Email subjects in French, Hausa and Yoruba, which are in English until a fluent speaker gives them
+1. Whether fluent speakers are happy with the French, Hausa and Yoruba email subjects, which follow the Igbo pattern
 
 Decided on 25 December 2026: 17TRACK follows the parcels; orders come from a spreadsheet uploaded by an admin, with WooCommerce as a possible later step; Vercel Pro is bought just before the first real customer. Personal data goes after 12 months, while order numbers, items and amounts stay without a name; the pilot keeps the present Resend account; fluent speakers are available.
 
@@ -300,12 +300,12 @@ Decided on 25 December 2026: 17TRACK follows the parcels; orders come from a spr
 - [x] Setup for a separate live database (`npm run setup-live`), tested against a temporary one
 - [x] Create the live cluster and run the setup (27 December 2026). It is a second free cluster, with Flex to follow once the app is in wider use
 - [ ] A way to back up the live database, since the free plan has none, and a tried restore
-- [ ] Switch Vercel to the live database, just before the first real parcels, and tick the checked languages there
+- [ ] Switch Vercel to the live database, just before the first real parcels. The four languages are already ticked there
 - [ ] Vercel Pro, with a low spending limit
 - [x] A document for each fluent speaker, in `language-checks/` (not in Git)
 - [x] Igbo checked by a fluent speaker, with its own email subject. All four languages were ticked in Settings on 27 December 2026
 - [x] French, Hausa and Yoruba confirmed by fluent speakers, with no corrections
-- [ ] Email subjects in French, Hausa and Yoruba
+- [x] Email subjects in French, Hausa and Yoruba
 - [ ] Remove `EMAIL_TEST_TO`, last of all
 
 17TRACK gives a new account 200 parcels once, not every month. Each new tracking number uses one.
