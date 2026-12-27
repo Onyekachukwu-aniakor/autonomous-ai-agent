@@ -1,6 +1,6 @@
 # Project Scope: AI Delivery Delay Agent
 
-**Status:** phases 1 to 11 are done, and the agent meets the quality bar. Real email works both ways, and on the live site it goes to the address on the order.
+**Status:** all 13 phases are built and the agent meets the quality bar. The pilot is running, with automatic sending switched off. Real email works both ways, and on the live site it goes to the address on the order.
 
 ## Goal
 

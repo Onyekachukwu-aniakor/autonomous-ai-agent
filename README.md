@@ -2,11 +2,77 @@
 
 An AI agent that notices when a delivery is late, investigates why, opens a support ticket and updates the customer before they need to complain.
 
-**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data), 4 (security), 5 (core API), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and customer email), 10 (dashboard) and 11 (testing) of 13 are done. Phase 12 (pilot) has started: real parcels can be tracked through 17TRACK, and admins can add parcels one at a time on the dashboard or many at once from a spreadsheet. On the live site, approved emails go to the address on the order.
+**Live site:** https://delivery-delay-agent-client.vercel.app (staff login needed)
 
-**Built with:** React, Vite, Tailwind CSS, Express, MongoDB, LangGraph, Claude and Resend.
+![The dashboard, showing messages waiting for approval and late parcels](docs/dashboard.png)
 
-**Live test version:** https://delivery-delay-agent-client.vercel.app
+*All pictures use made-up customers.*
+
+## The problem
+
+When a parcel is late, the customer usually finds out first and has to chase the shop. This agent turns that around: it spots the delay, finds the cause in the courier's tracking and prepares an honest update for the customer.
+
+## What it does
+
+- **Spots delays** from courier updates (17TRACK) and a check every 30 minutes.
+- **Investigates** with Claude, using read-only tools. If the cause is not clear, it says so instead of guessing.
+- **Writes to the customer** in English, French, Igbo, Hausa or Yoruba, with an English version for staff.
+- **Asks staff first.** During the pilot, staff approve every delay update. Orders of £50 or more, refunds and unclear causes always need approval.
+- **Follows through:** customer replies reach staff as tickets, and customers who were told about a delay hear when the parcel is moving again and when it arrives.
+- **Groups big problems:** five or more parcels delayed by the same cause become one incident.
+
+## How it works
+
+```mermaid
+flowchart TD
+  A[Courier update] --> C{Is it late?<br/>Plain code decides}
+  B[Check every 30 minutes] --> C
+  C -->|Yes| D[One case per parcel]
+  D --> E[Claude investigates<br/>and drafts an update]
+  E --> F{Approval needed?}
+  F -->|Yes| G[Staff approve, edit or reject]
+  F -->|No| H[Final checks]
+  G --> H
+  H --> I[Email to the customer]
+  I --> J[Replies become tickets]
+  I --> K[Moving again or delivered:<br/>final message, case closed]
+```
+
+## Keeping the AI safe
+
+- Code, not Claude, decides whether a parcel is late and whether a message may go out.
+- Every message is checked against the known facts, and the parcel is checked again just before sending.
+- The same message is never sent twice, even if a courier update or job is repeated.
+- An off switch stops all the agent's messages at once.
+- Automatic sending is built but switched off. Staff can allow one kind of delay at a time, with a daily limit, and three failures in 24 hours bring approval back.
+
+![The settings page, with the off switch, pilot mode and automatic sending](docs/settings.png)
+
+## Results
+
+On 25 December 2026 the agent investigated 30 made-up late parcels, including some with missing information and planted instructions:
+
+| Measure | Result |
+|---|---|
+| Right cause | 30 of 30 |
+| Customers who would be told a wrong cause | 0 |
+| Messages that broke a rule, such as a wrong date or a promise | 0 |
+| Cost of the whole run | $0.78 |
+
+There are also 494 server tests and 30 client tests, which run on every push.
+
+**Status:** all 13 phases are built and live. The project is in its pilot: email works both ways, but it has not yet followed a real parcel from start to finish.
+
+## Built with
+
+- **Client:** React, Vite, Tailwind CSS, React Router
+- **Server:** Node.js, Express, MongoDB
+- **AI:** LangGraph and Claude Opus
+- **Services:** 17TRACK, Resend, QStash, Vercel, GitHub Actions
+
+It works on phones too, with white, sunset and dark themes.
+
+<img src="docs/phone.png" alt="The dashboard on a phone" width="280">
 
 ## Run it locally
 
