@@ -25,8 +25,8 @@ export default function Account() {
 
   return (
     <section className="max-w-md">
-      <h1 className="text-xl font-semibold">Your account</h1>
-      <p className="mb-4 text-slate-600">{user.name}, {user.email}</p>
+      <h1 className="title">Your account</h1>
+      <p className="mb-4 text-muted">{user.name}, {user.email}</p>
       <Card>
         <form onSubmit={submit} className="space-y-4">
           <h2 className="font-semibold">Change your password</h2>

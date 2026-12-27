@@ -16,7 +16,8 @@ import './User.js';
 import './WebhookEvent.js';
 
 // Builds every index and reports a failure, instead of continuing without the
-// unique indexes that prevent duplicates.
+// unique indexes that prevent duplicates. Not model.init(), which does nothing on a
+// connection with autoIndex off, as the backup and live setup scripts have.
 export async function buildIndexes() {
-  await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
+  await Promise.all(Object.values(mongoose.models).map((model) => model.createIndexes()));
 }

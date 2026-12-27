@@ -1,3 +1,4 @@
+import * as dashboardService from '../services/dashboard.service.js';
 import * as metricsService from '../services/metrics.service.js';
 
 export async function getMetrics(req, res) {
@@ -6,4 +7,8 @@ export async function getMetrics(req, res) {
 
 export async function getWaiting(req, res) {
   res.json(await metricsService.getWaiting());
+}
+
+export async function getDashboard(req, res) {
+  res.json(await dashboardService.getDashboard());
 }

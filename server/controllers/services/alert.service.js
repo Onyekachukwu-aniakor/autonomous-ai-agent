@@ -3,7 +3,7 @@ import Alert from '../../models/Alert.js';
 import JobRun from '../../models/JobRun.js';
 import { paginate } from './paginate.js';
 
-const CHECK_JOB = 'check-shipments';
+export const CHECK_JOB = 'check-shipments';
 // It runs every 30 minutes, so this is three missed in a row.
 const SCHEDULE_LATE_MS = 95 * 60 * 1000;
 const MAX_MESSAGE = 500;

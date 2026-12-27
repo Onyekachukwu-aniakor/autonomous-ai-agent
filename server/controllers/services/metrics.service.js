@@ -69,11 +69,16 @@ async function agentUse(match) {
   return total ?? { runs: 0, costUsd: 0, backup: 0, failed: 0, cases: 0 };
 }
 
-// Without `days`, covers everything so far.
+// Without `days`, these cover everything so far.
+const since = (days) => (field) => (days ? { [field]: { $gte: new Date(Date.now() - days * DAY) } } : {});
+
+export const countOutcomes = (days) =>
+  countBy(DelayCase, since(days)('createdAt'), OUTCOME, ['toldFirst', 'contactedFirst', 'neverTold', 'waiting', 'notNeeded']);
+
 export async function getMetrics({ days }) {
-  const during = (field) => (days ? { [field]: { $gte: new Date(Date.now() - days * DAY) } } : {});
+  const during = since(days);
   const [cases, decisions, allDecisions, messages, agent] = await Promise.all([
-    countBy(DelayCase, during('createdAt'), OUTCOME, ['toldFirst', 'contactedFirst', 'neverTold', 'waiting', 'notNeeded']),
+    countOutcomes(days),
     countDecisions(during('decidedAt')),
     countDecisions({}), // the £150 review looks at the whole pilot
     Outbox.countDocuments({ action: 'public_reply', status: 'sent', ...during('sentAt') }),

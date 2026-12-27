@@ -12,15 +12,15 @@ export default function Incidents() {
   const { data, error, filters, page, pages, show } = useList(listIncidents, DEFAULTS);
   return (
     <section>
-      <h1 className="text-xl font-semibold">Incidents</h1>
-      <p className="mt-1 mb-4 text-slate-600">Many parcels late in one place for the same reason. The agent investigates them once.</p>
+      <h1 className="title">Incidents</h1>
+      <p className="mt-1 mb-4 text-muted">Many parcels late in one place for the same reason. The agent investigates them once.</p>
       <Pills options={STATUSES} value={filters.status} onChange={(status) => show({ status })} />
       <List data={data} error={error} empty="There are no incidents here.">
         {({ _id, location, cause, carrier, createdAt }) => (
           <li key={_id}>
-            <Link to={`/incidents/${_id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-slate-50">
+            <Link to={`/incidents/${_id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-soft">
               <span className="flex-1 basis-full font-medium sm:basis-0">{CAUSES[cause]} in {location}</span>
-              <span className="text-sm text-slate-600">{carrier}, found {dateTime(createdAt)}</span>
+              <span className="text-sm text-muted">{carrier}, found {dateTime(createdAt)}</span>
             </Link>
           </li>
         )}

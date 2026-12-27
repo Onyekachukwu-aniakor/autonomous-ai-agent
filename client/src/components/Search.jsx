@@ -17,10 +17,10 @@ export default function Search({ value, hint, onSearch }) {
         maxLength={100}
         aria-label={hint}
         placeholder={hint}
-        className="min-w-0 flex-1 basis-60 rounded-md border border-slate-300 bg-white px-3 py-2"
+        className="min-w-0 flex-1 basis-60 rounded-xl border border-line bg-card px-3 py-2"
       />
       <Button type="submit" look="plain">Search</Button>
-      {value && <button type="button" onClick={() => onSearch('')} className="cursor-pointer text-brand underline">Clear</button>}
+      {value && <button type="button" onClick={() => onSearch('')} className="cursor-pointer text-link underline">Clear</button>}
     </form>
   );
 }

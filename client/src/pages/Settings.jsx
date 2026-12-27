@@ -31,7 +31,7 @@ function Switch({ title, on, onText, offText, turnOn, turnOff, askOn, askOff, di
     <Card className="flex flex-wrap items-center justify-between gap-4">
       <div className="min-w-0 flex-1 basis-64">
         <h2 className="font-semibold">{title}</h2>
-        <p className="text-slate-600">{on ? onText : offText}</p>
+        <p className="text-muted">{on ? onText : offText}</p>
       </div>
       {!disabled && <Button look="plain" onClick={change}>{on ? turnOff : turnOn}</Button>}
     </Card>
@@ -80,7 +80,7 @@ function Languages({ checked, isAdmin, busy, onSave }) {
   return (
     <Card>
       <h2 className="font-semibold">Languages checked by a fluent speaker</h2>
-      <p className="text-slate-600">Customers who use any other language get English.</p>
+      <p className="text-muted">Customers who use any other language get English.</p>
       <div className="mt-3 flex flex-wrap gap-6">
         {Object.entries(LANGUAGES).filter(([code]) => code !== 'en').map(([code, name]) => (
           <label key={code} className={isAdmin ? 'cursor-pointer' : ''}>
@@ -107,8 +107,8 @@ export default function Settings() {
   if (!settings) return error ? <ErrorText>{error}</ErrorText> : <p>Loading…</p>;
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold">Settings</h1>
-      {!isAdmin && <p className="text-slate-600">Only admins can change these.</p>}
+      <h1 className="title">Settings</h1>
+      {!isAdmin && <p className="text-muted">Only admins can change these.</p>}
       <ErrorText>{saveError || error}</ErrorText>
       <Switch
         title="Messages from the agent"

@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['tests/**/*.test.js'],
+    testTimeout: 20_000, // a few use hundreds of records, which is slow on a busy computer
     globalSetup: ['tests/helpers/mongo.js'],
     // Takes priority over .env, so tests can never reach the real database.
     // Database tests use the temporary server started in tests/helpers/mongo.js.

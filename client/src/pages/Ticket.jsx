@@ -26,7 +26,7 @@ function OrderDetails({ details }) {
           ['Case', caseState(details)],
         ]}
       />
-      <Link to={`/cases/${_id}`} className="mt-4 inline-block text-brand underline">See the whole case</Link>
+      <Link to={`/cases/${_id}`} className="mt-4 inline-block text-link underline">See the whole case</Link>
     </Card>
   );
 }
@@ -43,16 +43,16 @@ export default function Ticket() {
 
   return (
     <section>
-      <Link to="/tickets" className="text-brand underline">All tickets</Link>
+      <Link to="/tickets" className="text-link underline">All tickets</Link>
       <ErrorText>{error}</ErrorText>
       {!data && !error && <p className="mt-4">Loading…</p>}
       {data && (
         <>
           <div className="mt-4 flex flex-wrap items-center gap-4">
-            <h1 className="text-xl font-semibold">{data.ticket.subject}</h1>
+            <h1 className="title">{data.ticket.subject}</h1>
             <Badge status={data.ticket.status} />
           </div>
-          <p className="text-slate-600">{data.ticket.requester.name} ({data.ticket.requester.email}){data.ticket.customer && <>. <Link to={`/customers/${data.ticket.customer}`} className="text-brand underline">Customer details</Link></>}</p>
+          <p className="text-muted">{data.ticket.requester.name} ({data.ticket.requester.email}){data.ticket.customer && <>. <Link to={`/customers/${data.ticket.customer}`} className="text-link underline">Customer details</Link></>}</p>
           {data.case && <OrderDetails details={data.case} />}
           <ol className="my-6 space-y-3">
             {data.ticket.comments.map((comment) => <Comment key={comment._id} comment={comment} customer={data.ticket.requester.name} />)}

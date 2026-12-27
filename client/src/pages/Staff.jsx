@@ -32,7 +32,7 @@ function AddStaff({ onDone }) {
             <select name="role" defaultValue="agent" className={inputStyle}>
               {Object.entries(ROLES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
-            <span className="mt-1 block text-sm text-slate-600">Admins can also change settings and staff.</span>
+            <span className="mt-1 block text-sm text-muted">Admins can also add parcels, change settings and manage staff.</span>
           </label>
         </div>
         <ErrorText>{error}</ErrorText>
@@ -49,9 +49,9 @@ function Person({ person, isMe, onDone }) {
   const change = async (values, message) => (await run(() => updateUser(_id, values))) && onDone(message);
 
   const switchOff = () => window.confirm(`Switch off ${name}? They will be logged out at once and cannot log in.`) && change({ active: false }, `${name} can no longer log in.`);
-  const switchRole = () => {
-    const next = role === 'admin' ? 'agent' : 'admin';
-    const question = next === 'admin' ? `Make ${name} an admin? They will be able to change settings and staff.` : `Remove admin access from ${name}?`;
+  const changeRole = (event) => {
+    const next = event.target.value;
+    const question = next === 'admin' ? `Make ${name} an admin? They will be able to add parcels, change settings and manage staff.` : `Remove admin access from ${name}?`;
     if (window.confirm(question)) change({ role: next }, `${name} is now ${next === 'admin' ? 'an admin' : 'staff'}.`);
   };
   async function reset(event) {
@@ -65,11 +65,13 @@ function Person({ person, isMe, onDone }) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1 basis-64">
           <p className="font-medium break-words">{name}{isMe && ' (you)'}</p>
-          <p className="text-sm break-words text-slate-600">{email}, {ROLES[role].toLowerCase()}{!active && ', switched off'}</p>
+          <p className="text-sm break-words text-muted">{email}, {ROLES[role].toLowerCase()}{!active && ', switched off'}</p>
         </div>
         {!isMe && active && (
           <>
-            <Button look="plain" disabled={busy} onClick={switchRole}>{role === 'admin' ? 'Remove admin' : 'Make admin'}</Button>
+            <select value={role} onChange={changeRole} disabled={busy} aria-label={`Role of ${name}`} className="cursor-pointer rounded-xl border border-line bg-card px-3 py-2 font-medium">
+              {Object.entries(ROLES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
             <Button look="plain" disabled={busy} onClick={() => setResetting(!resetting)}>{resetting ? 'Cancel' : 'New password'}</Button>
             <Button look="danger" disabled={busy} onClick={switchOff}>Switch off</Button>
           </>
@@ -98,13 +100,13 @@ export default function Staff() {
 
   return (
     <section>
-      <h1 className="text-xl font-semibold">Staff</h1>
-      <p className="mt-1 text-slate-600">People are switched off, not deleted, so past decisions still show who made them.</p>
-      <p role="status" className={done && 'mt-4 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-emerald-900'}>{done}</p>
+      <h1 className="title">Staff</h1>
+      <p className="mt-1 text-muted">People are switched off, not deleted, so past decisions still show who made them.</p>
+      <p role="status" className={done && 'mt-4 rounded-2xl border border-good bg-good-soft px-4 py-2 text-good'}>{done}</p>
       <ErrorText>{error}</ErrorText>
       {!users && !error && <p className="mt-6">Loading…</p>}
       {users && (
-        <ul className="my-4 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <ul className="my-4 panel divide-y divide-line overflow-hidden">
           {users.map((person) => <Person key={person._id} person={person} isMe={person._id === user._id} onDone={finished} />)}
         </ul>
       )}

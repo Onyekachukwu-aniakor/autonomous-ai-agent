@@ -23,3 +23,14 @@ export function findDelay(shipment, { now, timeZone, silentParcelHours }) {
   if (lastScanAt && now - lastScanAt >= silentParcelHours * HOUR) return 'silent_parcel';
   return null;
 }
+
+// The same rules as a database filter, for lists and counts. It uses the UK date for
+// everyone, so for a customer abroad it can differ from findDelay() for a few hours.
+export const lateFilter = ({ now, silentParcelHours }) => ({
+  status: { $nin: FINISHED_STATUSES },
+  $or: [
+    { etaDate: { $type: 'string' }, $expr: { $gt: ['$etaDate', '$promisedDate'] } },
+    { promisedDate: { $lt: localDate(now, 'Europe/London') } },
+    { lastScanAt: { $lte: new Date(now - silentParcelHours * HOUR) } },
+  ],
+});

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { errorText } from '../api/client.js';
 import { addNote, sendReply, setStatus } from '../api/tickets.js';
 
-const buttonStyle = 'cursor-pointer rounded-md px-4 py-2 font-medium disabled:cursor-default disabled:opacity-60';
+const buttonStyle = 'cursor-pointer rounded-xl px-4 py-2 font-medium disabled:cursor-default disabled:opacity-60';
 
 export default function TicketForm({ ticket, agentActive, onChange }) {
   const [text, setText] = useState('');
@@ -39,7 +39,7 @@ export default function TicketForm({ ticket, agentActive, onChange }) {
 
   const solved = ticket.status === 'solved';
   return (
-    <form onSubmit={submit} className="rounded-lg border border-slate-200 bg-white p-4">
+    <form onSubmit={submit} className="rounded-2xl border border-line bg-card p-4">
       <fieldset className="flex gap-6">
         <legend className="sr-only">Who sees this</legend>
         <label className="cursor-pointer"><input type="radio" name="kind" checked={!isNote} onChange={() => setIsNote(false)} /> Reply to customer</label>
@@ -52,19 +52,19 @@ export default function TicketForm({ ticket, agentActive, onChange }) {
         rows={5}
         maxLength={5000}
         required
-        className="mt-3 w-full rounded-md border border-slate-300 px-3 py-2"
+        className="mt-3 w-full rounded-xl border border-line px-3 py-2"
       />
-      {!isNote && agentActive && <p className="text-sm text-slate-600">After you reply, the agent sends nothing more about this delay.</p>}
-      {error && <p role="alert" className="mt-2 text-red-700">{error}</p>}
+      {!isNote && agentActive && <p className="text-sm text-muted">After you reply, the agent sends nothing more about this delay.</p>}
+      {error && <p role="alert" className="mt-2 text-bad">{error}</p>}
       <div className="mt-3 flex flex-wrap gap-3">
-        <button disabled={busy || !text.trim()} className={`${buttonStyle} bg-brand text-white enabled:hover:bg-brand-dark`}>
+        <button disabled={busy || !text.trim()} className={`${buttonStyle} bg-brand text-on-brand enabled:hover:bg-brand-dark`}>
           {busy ? 'Please wait…' : isNote ? 'Save note' : 'Send reply'}
         </button>
         <button
           type="button"
           disabled={busy}
           onClick={() => run(() => setStatus(ticket._id, solved ? 'open' : 'solved'))}
-          className={`${buttonStyle} border border-slate-300 enabled:hover:border-brand`}
+          className={`${buttonStyle} border border-line enabled:hover:border-brand`}
         >
           {solved ? 'Open again' : 'Mark as solved'}
         </button>

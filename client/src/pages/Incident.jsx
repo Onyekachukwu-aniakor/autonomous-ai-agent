@@ -19,8 +19,8 @@ export default function Incident() {
   const { incident, cases } = data;
   return (
     <section>
-      <Link to="/incidents" className="text-brand underline">All incidents</Link>
-      <h1 className="my-4 text-xl font-semibold">{CAUSES[incident.cause]} in {incident.location}</h1>
+      <Link to="/incidents" className="text-link underline">All incidents</Link>
+      <h1 className="title my-4">{CAUSES[incident.cause]} in {incident.location}</h1>
       <Card>
         <Details rows={[['Status', words(incident.status)], ['Carrier', incident.carrier], ['Parcels', cases.total], incident.closedAt ? ['Closed', dateTime(incident.closedAt)] : ['Found', dateTime(incident.createdAt)]]} />
         <p className="mt-4">{incident.summary ? `What the agent found: ${incident.summary}` : 'The agent has not finished looking into this yet.'}</p>

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and email), 10 (dashboard) and 11 (testing) are done. Phase 12 (pilot) has started: 17TRACK tracking and spreadsheet upload are built, and the remaining steps are in project-scope.md. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, approvals, customers, incidents, tickets, settings, metrics, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. Resend's webhook brings customers' emails, which hand cases to staff. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Email is real. On the live site `EMAIL_TEST_TO` was removed on 27 December 2026, so approved messages go to the address on the order. The client has pages for approvals, tickets, cases, adding orders (admins), customers, incidents, results, settings, staff, status and your own account.
+Phases 1 (rules), 2 (setup), 3 (models, sample data, fake carrier and Zendesk), 4 (security), 5 (core API, first deployment), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and email), 10 (dashboard) and 11 (testing) are done. Phase 12 (pilot) has started: 17TRACK tracking and spreadsheet upload are built, and the remaining steps are in project-scope.md. The server has `/api/health`, `/api/auth` (login, logout, me), and staff routes for cases, parcels (`shipments`), approvals, customers, incidents, tickets, settings, metrics, orders and users. The carrier webhook and the `check-shipments` job detect late parcels and open or close cases. Resend's webhook brings customers' emails, which hand cases to staff. The `investigate-case` job then finds the cause and saves a draft on the case, which is then sent or waits for staff approval. Email is real. On the live site `EMAIL_TEST_TO` was removed on 27 December 2026, so approved messages go to the address on the order. The client opens on a dashboard and has pages for approvals, tickets, parcels, late parcels (cases), adding orders (admins), customers, incidents, results, settings, staff, status and your own account.
 
 - [project-scope.md](project-scope.md) is the source of truth for scope, phases and open decisions.
 - [business-rules.md](business-rules.md) is the source of truth for delay, approval, contact and message rules.
@@ -47,7 +47,7 @@ Add any new required setting from `config/env.js` to the server project before p
 
 ### Separate live database
 
-Real customers get their own Atlas cluster (free for now, so without backups; Flex later, for its daily backups), in its own Atlas project. `npm run setup-live` prepares the one in `LIVE_MONGODB_URI`: indexes, settings, active admin logins and `Settings.liveData`. The live server has used it since 27 December 2026, through `MONGODB_URI` in the Vercel server project; `server/.env` keeps the test database. `npm run backup` saves the live one to this computer and `npm run restore-backup -- FILE` fills an empty database, with the off switch on. Any script that makes up data must call `refuseOnLive()` first.
+Real customers get their own Atlas cluster (free for now, so without backups; Flex later, for its daily backups), in its own Atlas project. `npm run setup-live` prepares the one in `LIVE_MONGODB_URI`: indexes, settings, active admin logins and `Settings.liveData`. The live server has used it since 27 December 2026, through `MONGODB_URI` in the Vercel server project; `server/.env` keeps the test database. `npm run backup` saves the live one to this computer, which the Windows task `Delivery Agent daily backup` does at 7 pm through `scripts/daily-backup.cmd`, and `npm run restore-backup -- FILE` fills an empty database, with the off switch on. Any script that makes up data must call `refuseOnLive()` first.
 
 ## What this is
 
@@ -130,6 +130,10 @@ Stages: `investigated` → (`awaiting_approval`) → `ready_to_send` → `notifi
 
 ## Dashboard
 
+- **The first page is `pages/Dashboard.jsx`.** Its numbers come from `getDashboard()` in `dashboard.service.js`. Days are UK calendar days.
+- **`lateFilter()` in `delayRules.js` repeats `findDelay()` as a database filter**, so a list can show late parcels that have no open case. Change both together; `dashboard.test.js` compares them.
+- **Three looks (white, sunset, dark; dark is the default)** are sets of CSS variables in `index.css`, chosen in `theme.js`. Use the names in its `@theme` block (`bg-card`, `text-muted`, `border-line`, `text-link`), never fixed colours such as `bg-white` or `text-slate-600`, and use `Pill` for states.
+- **The "Add a parcel" form sends one row to `/api/orders/upload`**, so it follows the same rules as a spreadsheet. `COURIERS` in `labels.js` must match the server's names.
 - **`useList()` keeps a list's filters and page in the address**, and `useLoad()` refreshes every 30 seconds. Call its `reload()`, and `useWaiting().reload()` for the menu counts, after changing something.
 - **`labels.js` turns server codes into words.** Add a label there when adding a code to `models/constants.js`.
 - **The settings form sends only the boxes that were changed**, so two admins do not undo each other.
@@ -183,7 +187,7 @@ Stages: `investigated` → (`awaiting_approval`) → `ready_to_send` → `notifi
 - **`server/server.js` is the only entry file.** Vercel also detects `app.js`, `index.js` and their `src/` equivalents, so do not add those.
 - **Signature-checked routes need the raw body.** Keep the webhook and QStash routes above `express.json()` in `server.js`.
 - **The client calls `/api/*` on its own domain**, which `client/vercel.json` forwards to the server. This keeps the JWT cookie first-party. Locally, the Vite dev proxy does the same job. All requests go through the shared Axios instance in `client/src/api/` with `baseURL: "/api"`, never a hard-coded server URL.
-- **Every page must work from 320 px wide.** Below Tailwind's `lg` (1024 px) all menu links, the account link and "Log out" sit behind the Menu button in `Layout.jsx`. Going to any page closes it. List rows stack below `sm`, and `main` wraps long text.
+- **Every page must work from 320 px wide.** Below Tailwind's `lg` (1024 px) the side menu, with the account link and "Log out", slides in from the Menu button in `Layout.jsx`. The logo and title then show in the top bar, and below `sm` the look is a dropdown. Going to any page closes it. List rows stack below `sm`, a grid that holds long text needs `grid-cols-1`, and `main` wraps long text.
 - **Tailwind is v4:** use the `@tailwindcss/vite` plugin, `@import "tailwindcss"` and `@theme` in `index.css`. Do not add `tailwind.config.js`, a PostCSS config or `@tailwind` directives from v3 guides.
 - **React Router is pinned to v7:** install `react-router@7`, because a plain install gets v8, which needs Node 22.22 and this machine has 22.19. Import from `react-router`, not `react-router-dom`, so a later move to v8 is easier.
 - **LangGraph reruns a node from its start after `interrupt()`.** Keep side effects out of any node that pauses, or place them after the interrupt.

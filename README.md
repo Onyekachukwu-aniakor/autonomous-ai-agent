@@ -2,7 +2,7 @@
 
 An AI agent that notices when a delivery is late, investigates why, opens a support ticket and updates the customer before they need to complain.
 
-**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data), 4 (security), 5 (core API), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and customer email), 10 (dashboard) and 11 (testing) of 13 are done. Phase 12 (pilot) has started: real parcels can be tracked through 17TRACK, and admins can add orders from a spreadsheet. On the live site, approved emails go to the address on the order.
+**Status:** phases 1 (rules), 2 (setup), 3 (models and sample data), 4 (security), 5 (core API), 6 (detection), 7 (AI agent), 8 (safe sending), 9 (tickets and customer email), 10 (dashboard) and 11 (testing) of 13 are done. Phase 12 (pilot) has started: real parcels can be tracked through 17TRACK, and admins can add parcels one at a time on the dashboard or many at once from a spreadsheet. On the live site, approved emails go to the address on the order.
 
 **Built with:** React, Vite, Tailwind CSS, Express, MongoDB, LangGraph, Claude and Resend.
 
@@ -67,7 +67,7 @@ The test database holds made-up customers, so real ones get their own. Before th
 
 On the free plan, make your own. In `server`:
 
-- **Save:** `npm run backup`, once a day while there are real customers. It saves and checks a copy in the `Delivery Agent Backups` folder in your user folder, and keeps the newest 30. To use another folder, set `BACKUP_FOLDER` in `server/.env`. The copies hold customers' names and emails, so never share them or add them to Git.
+- **Save:** `npm run backup`. On the owner's computer, Windows Task Scheduler does this every day at 7 pm (task `Delivery Agent daily backup`, which runs `scripts/daily-backup.cmd`), or when the computer is next on and the owner is logged in. `backup-log.txt` in the same folder shows whether it worked. It saves and checks a copy in the `Delivery Agent Backups` folder in your user folder, and keeps the newest 30. To use another folder, set `BACKUP_FOLDER` in `server/.env`. The copies hold customers' names and emails, so never share them or add them to Git.
 - **Restore:** put a new database name in `LIVE_MONGODB_URI`, then run `npm run restore-backup -- "path to the file"`. It refuses a database that already holds anything. Then put the new address in Vercel as `MONGODB_URI` and redeploy. The agent starts switched off: reject waiting messages that customers already received, and delete again anyone deleted since the backup, before switching it on.
 
 On Flex, Atlas also saves a copy every day, starting 24 hours after the cluster is created, and keeps the last 8. To go back to one, open the cluster's Backup page. Try this once, on a spare cluster, before relying on it. Deleting the cluster deletes its backups.

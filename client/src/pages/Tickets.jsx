@@ -18,7 +18,7 @@ export default function Tickets() {
 
   return (
     <section>
-      <h1 className="mb-4 text-xl font-semibold">Tickets</h1>
+      <h1 className="title mb-4">Tickets</h1>
       <Search value={filters.search} hint="Order number, tracking number, name, email or subject" onSearch={(search) => show({ search, status: '' })} />
       <Pills options={options} value={filters.status} onChange={(status) => show({ status })} />
       <List data={data} error={error} empty="There are no tickets here.">

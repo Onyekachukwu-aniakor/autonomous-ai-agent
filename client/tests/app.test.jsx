@@ -14,7 +14,7 @@ describe('logging in', () => {
     await userEvent.type(await screen.findByLabelText('Email'), 'sam@example.com');
     await userEvent.type(screen.getByLabelText('Password'), 'a long password');
     await press('Log in');
-    expect(await screen.findByRole('heading', { name: 'Cases' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Late parcels' })).toBeVisible();
     expect(sent(requests, 'POST /auth/login')[0].body).toEqual({ email: 'sam@example.com', password: 'a long password' });
   });
 

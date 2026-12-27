@@ -299,7 +299,7 @@ Decided on 25 December 2026: 17TRACK follows the parcels; orders come from a spr
 - [ ] Try up to 3 real parcels, including one from each courier in use
 - [x] Setup for a separate live database (`npm run setup-live`), tested against a temporary one
 - [x] Create the live cluster and run the setup (27 December 2026). It is a second free cluster, with Flex to follow once the app is in wider use
-- [x] Backup and restore commands for the live database, since the free plan has no backups. Tried with the test database's records
+- [x] Backup and restore commands for the live database, since the free plan has no backups. Saved every day at 7 pm on the owner's computer since 27 December 2026. A copy of the live database was restored into a separate Atlas database that day, and every record matched
 - [x] Switch Vercel to the live database (27 December 2026). The four languages are already ticked there
 - [ ] Vercel Pro, with a low spending limit
 - [x] A document for each fluent speaker, in `language-checks/` (not in Git)

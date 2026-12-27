@@ -7,10 +7,10 @@ import { LANGUAGES } from '../labels.js';
 import { readOrders } from '../readOrders.js';
 
 const STATUSES = {
-  new: ['Ready to add', 'bg-teal-50 text-brand'],
-  added: ['Added', 'bg-teal-50 text-brand'],
-  known: ['Already added', 'bg-slate-100 text-slate-700'],
-  problem: ['Needs fixing', 'bg-red-50 text-red-800'],
+  new: ['Ready to add', 'bg-tint text-link'],
+  added: ['Added', 'bg-tint text-link'],
+  known: ['Already added', 'bg-soft text-muted'],
+  problem: ['Needs fixing', 'bg-bad-soft text-bad'],
 };
 
 const parcels = (count) => `${count} ${count === 1 ? 'parcel' : 'parcels'}`;
@@ -24,12 +24,12 @@ function Row({ item }) {
         <span className={`rounded-full px-3 py-1 text-sm font-medium ${colour}`}>{label}</span>
       </div>
       {item.trackingNumber && (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted">
           {item.email}. {LANGUAGES[item.language]}. {pounds(item.totalPence)}. {item.courier ?? 'Courier not given'} {item.trackingNumber}. Promised {calendarDate(item.promisedDate)} {item.promisedDate.slice(0, 4)}.
         </p>
       )}
-      {item.problems.map((problem) => <p key={problem} className="text-sm text-red-700">{problem}.</p>)}
-      {item.note && <p className="text-sm text-amber-900">{item.note}.</p>}
+      {item.problems.map((problem) => <p key={problem} className="text-sm text-bad">{problem}.</p>)}
+      {item.note && <p className="text-sm text-warn">{item.note}.</p>}
     </li>
   );
 }
@@ -72,17 +72,17 @@ export default function AddOrders() {
   const count = (status) => file.checked.filter((item) => item.status === status).length;
   return (
     <section>
-      <h1 className="text-xl font-semibold">Add orders</h1>
-      <p className="mt-1 mb-4 text-slate-600">Upload a spreadsheet with one parcel in each row. You see what was found before anything is saved.</p>
+      <h1 className="title">Add many parcels</h1>
+      <p className="mt-1 mb-4 text-muted">Upload a spreadsheet with one parcel in each row. You see what was found before anything is saved.</p>
       <Card>
         <ol className="list-decimal space-y-2 pl-5">
-          <li><a href="/order-template.xlsx" download className="text-brand underline">Download the template</a> and fill it in. Its second sheet shows an example.</li>
+          <li><a href="/order-template.xlsx" download className="text-link underline">Download the template</a> and fill it in. Its second sheet shows an example.</li>
           <li>Write dates day first, such as 31/01/2027. Amount is the total of the order, in pounds.</li>
           <li>Choose the file. Uploading it again later is safe, because parcels already added are skipped.</li>
         </ol>
         <label className="mt-4 block font-medium">
           Spreadsheet (.xlsx or .csv, up to 200 parcels)
-          <input type="file" accept=".xlsx,.csv" onChange={choose} disabled={Boolean(busy)} className="mt-2 block w-full cursor-pointer text-sm font-normal file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-white" />
+          <input type="file" accept=".xlsx,.csv" onChange={choose} disabled={Boolean(busy)} className="mt-2 block w-full cursor-pointer text-sm font-normal file:mr-3 file:cursor-pointer file:rounded-xl file:border-0 file:bg-brand file:px-4 file:py-2 file:text-on-brand" />
         </label>
         <p role="status">{busy && <span className="mt-3 block">{busy}</span>}</p>
         <ErrorText>{error}</ErrorText>
@@ -92,7 +92,7 @@ export default function AddOrders() {
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">{file.name}</h2>
-              <p className="text-slate-600">
+              <p className="text-muted">
                 {file.saved ? `${parcels(count('added'))} added` : `${parcels(count('new'))} ready to add`}
                 {count('known') > 0 && `, ${count('known')} already added`}
                 {count('problem') > 0 && `, ${count('problem')} to fix`}.
@@ -100,8 +100,8 @@ export default function AddOrders() {
             </div>
             {!file.saved && count('new') > 0 && <Button disabled={Boolean(busy)} onClick={save}>Add {parcels(count('new'))}</Button>}
           </div>
-          {count('problem') > 0 && <p className="mt-2 text-slate-600">Rows that need fixing are not saved. Correct them in the spreadsheet and upload it again.</p>}
-          <ul className="mt-3 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">{file.checked.map((item) => <Row key={item.row} item={item} />)}</ul>
+          {count('problem') > 0 && <p className="mt-2 text-muted">Rows that need fixing are not saved. Correct them in the spreadsheet and upload it again.</p>}
+          <ul className="mt-3 panel divide-y divide-line overflow-hidden">{file.checked.map((item) => <Row key={item.row} item={item} />)}</ul>
         </>
       )}
     </section>

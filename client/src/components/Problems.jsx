@@ -28,7 +28,7 @@ export default function Problems() {
   return (
     <section className="mt-8">
       <h2 className="text-lg font-semibold">Problems</h2>
-      <p className="text-slate-600">Most clear by themselves when they are fixed.</p>
+      <p className="text-muted">Most clear by themselves when they are fixed.</p>
       <ErrorText>{actionError}</ErrorText>
       <List data={data} error={error} empty="No problems.">
         {({ _id, type, message, count, lastSeenAt }) => (
@@ -36,7 +36,7 @@ export default function Problems() {
             <div className="min-w-0 flex-1 basis-64">
               <p className="font-medium">{TITLES[type]}</p>
               <p className="text-sm break-words">{message}</p>
-              <p className="text-sm text-slate-600">Last seen {dateTime(lastSeenAt)}{count > 1 && `, ${count} times`}</p>
+              <p className="text-sm text-muted">Last seen {dateTime(lastSeenAt)}{count > 1 && `, ${count} times`}</p>
             </div>
             <Button look="plain" disabled={busy} onClick={() => resolve(_id)}>Mark as dealt with</Button>
           </li>

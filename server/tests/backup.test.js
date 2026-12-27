@@ -42,6 +42,15 @@ describe('a backup', () => {
     expect(await everything()).toEqual(before);
   });
 
+  it('brings back the unique indexes, which prevent duplicates', async () => {
+    await fill();
+    const { file } = await save();
+    await empty();
+    await Customer.collection.dropIndexes();
+    await restoreBackup(mongoose.connection, file);
+    await expect(Customer.collection.insertOne({ email: 'c0@example.org' })).rejects.toThrow('duplicate key');
+  });
+
   it('comes back switched off, so nothing is emailed twice', async () => {
     await fill();
     await Settings.updateOne({}, { offSwitch: false });

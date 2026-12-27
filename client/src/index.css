@@ -1,6 +1,276 @@
 @import "tailwindcss";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
 
-@theme {
-  --color-brand: #0f766e;
-  --color-brand-dark: #115e59;
+/* White is the base. The look is chosen in theme.js. */
+:root {
+  color-scheme: light;
+  --page: #ffffff;
+  --card: #ffffff;
+  --soft: #f1f6f5;
+  --line: #dfe8e6;
+  --ink: #10211e;
+  --muted: #546964;
+  --brand: #0f766e;
+  --brand-hover: #0b5a54;
+  --on-brand: #ffffff;
+  --tint: #dff3ef;
+  --tint-ink: #0b5a54;
+  --side: #ffffff;
+  --side-ink: #3e524e;
+  --side-on: #dff3ef;
+  --side-on-ink: #0b5a54;
+  --side-line: #dfe8e6;
+  --chart: #0f8a80;
+  --grid: #e6eeec;
+  --shadow: 0 1px 2px #10211e0d,0 10px 28px -14px #10211e2e;
+  --good: #17693f;
+  --good-bg: #e0f4e8;
+  --warn: #7d4a00;
+  --warn-bg: #fdeecb;
+  --bad: #a3222b;
+  --bad-bg: #fde6e5;
+  --info: #1c5a93;
+  --info-bg: #e3effb;
+  --sky1: #a9dcec;
+  --sky2: #eaf8f7;
+  --sun: #ffd45c;
+  --glow: #fff2bf;
+  --hill1: #b3dccf;
+  --hill2: #6fbba7;
+  --hill3: #2f8b7b;
+  --road: #40514e;
+  --dash: #ffffff;
+  --wall: #fff7ea;
+  --roof: #d9694f;
+  --window: #8fc4d6;
+  --cloud: #ffffff;
+  --van: #0f766e;
+  --van2: #0b5a54;
+  --hero-ink: #0d2a26;
+  --scrim: #eaf8f7;
+  --orb: 92px;
+  --stars: 0;
+}
+
+[data-look=sunset] {
+  --page: linear-gradient(180deg,#ffe7d6 0,#ffd3bd 420px,#fbc0b0 1100px,#f3b0ad 100%);
+  --card: #fffaf6;
+  --soft: #ffefe4;
+  --line: #f3d3c2;
+  --ink: #3b1530;
+  --muted: #6b3a4c;
+  --brand: #bd3350;
+  --brand-hover: #99233f;
+  --on-brand: #ffffff;
+  --tint: #ffe0d6;
+  --tint-ink: #8d1f3b;
+  --side: linear-gradient(180deg,#3a1644 0,#7b2856 60%,#c04a54 100%);
+  --side-ink: #ffe3dc;
+  --side-on: #ffffff;
+  --side-on-ink: #7b1f48;
+  --side-line: #ffffff2b;
+  --chart: #d9512c;
+  --grid: #f7dfd2;
+  --shadow: 0 1px 2px #5a1c3014,0 14px 30px -14px #7b285659;
+  --good: #1c6640;
+  --good-bg: #e2f3e2;
+  --warn: #7c4300;
+  --warn-bg: #ffe7b8;
+  --bad: #a01c36;
+  --bad-bg: #ffdcdc;
+  --info: #6a2c78;
+  --info-bg: #f4e1f5;
+  --sky1: #4a1c52;
+  --sky2: #ff9d5c;
+  --sun: #ffd98a;
+  --glow: #ffb35e;
+  --hill1: #c2506a;
+  --hill2: #84305f;
+  --hill3: #4b1c4b;
+  --road: #2c1030;
+  --dash: #ffc58d;
+  --wall: #6b2a5a;
+  --roof: #36133b;
+  --window: #ffd98a;
+  --cloud: #ff8f7a;
+  --van: #ff7a45;
+  --van2: #d9512c;
+  --hero-ink: #ffffff;
+  --scrim: #4a1c52;
+  --orb: 182px;
+  --stars: 0;
+}
+
+[data-look=dark] {
+  color-scheme: dark;
+  --page: #0b1110;
+  --card: #131c1a;
+  --soft: #1b2725;
+  --line: #283734;
+  --ink: #e8f2ef;
+  --muted: #9eb4ae;
+  --brand: #3fd6c0;
+  --brand-hover: #74e6d5;
+  --on-brand: #06231f;
+  --tint: #143b36;
+  --tint-ink: #8cebdc;
+  --side: #0f1715;
+  --side-ink: #b4c8c3;
+  --side-on: #173e39;
+  --side-on-ink: #a0f0e3;
+  --side-line: #25332f;
+  --chart: #2bb5a2;
+  --grid: #22302d;
+  --shadow: 0 1px 0 #ffffff08 inset,0 14px 30px -16px #000;
+  --good: #7fe0a8;
+  --good-bg: #143524;
+  --warn: #f5cb74;
+  --warn-bg: #3c2d0d;
+  --bad: #ff9f9c;
+  --bad-bg: #431d1f;
+  --info: #9ccbf7;
+  --info-bg: #16304a;
+  --sky1: #071524;
+  --sky2: #17424b;
+  --sun: #f1f4e4;
+  --glow: #7fa9b0;
+  --hill1: #1c4b50;
+  --hill2: #12363a;
+  --hill3: #0b2426;
+  --road: #060d0e;
+  --dash: #5f7f7b;
+  --wall: #1f3b3e;
+  --roof: #0b1f22;
+  --window: #ffd37a;
+  --cloud: #24505a;
+  --van: #2bb5a2;
+  --van2: #1b8576;
+  --hero-ink: #f0faf7;
+  --scrim: #071524;
+  --orb: 84px;
+  --stars: 1;
+}
+
+/* Use these names (bg-card, text-muted, border-line), never fixed colours such as
+   bg-white, so that every page follows the chosen look. */
+@theme inline {
+  --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --color-card: var(--card);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-hover);
+  --color-on-brand: var(--on-brand);
+  --color-tint: var(--tint);
+  --color-link: var(--tint-ink);
+  --color-chart: var(--chart);
+  --color-grid: var(--grid);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-bg);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-bg);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-bg);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-bg);
+}
+
+@layer base {
+  body {
+    background: var(--page);
+    color: var(--ink);
+  }
+  :focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .title {
+    font-size: clamp(1.6rem, 3vw, 2.1rem);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    background: var(--card);
+    box-shadow: var(--shadow);
+  }
+
+  .side {
+    border-right: 1px solid var(--side-line);
+    background: var(--side);
+    color: var(--side-ink);
+  }
+  .side a:hover,
+  .side button:hover {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+  .side a[aria-current="page"] {
+    background: var(--side-on);
+    color: var(--side-on-ink);
+    font-weight: 600;
+  }
+
+  .hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1.6rem;
+    background: var(--sky1);
+    box-shadow: var(--shadow);
+    color: var(--hero-ink);
+  }
+  .hero > svg {
+    position: absolute;
+    inset: auto 0 0;
+    width: 100%;
+    height: 14.5rem;
+  }
+  @media (width >= 40rem) {
+    .hero > svg {
+      height: 100%;
+    }
+    .hero::after {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--scrim) 82%, transparent), transparent 58%);
+      content: "";
+    }
+  }
+  .hero .orb {
+    cy: var(--orb);
+  }
+  .hero .stars {
+    opacity: var(--stars);
+  }
+  .hero .van {
+    animation: drive 1.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  @keyframes drive {
+    from {
+      transform: translateX(-420px);
+    }
+  }
+  /* On a medium screen the words reach the van and the small cloud. */
+  @media (40rem <= width < 80rem) {
+    .hero .van {
+      translate: 180px;
+    }
+    .hero .small-cloud {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hero .van {
+      animation: none;
+    }
+  }
 }

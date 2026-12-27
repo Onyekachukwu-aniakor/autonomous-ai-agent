@@ -28,7 +28,7 @@ function Decision({ approval, orderNumber, onDecided }) {
         <label className="mt-4 block">
           Your version{language !== 'en' && ` (in ${LANGUAGES[language]} or English)`}
           <textarea value={text} onChange={(event) => setText(event.target.value)} rows={6} maxLength={5000} className={inputStyle} />
-          <span className="text-sm text-slate-600">Keep the order number and the carrier’s date. Do not mention refunds.</span>
+          <span className="text-sm text-muted">Keep the order number and the carrier’s date. Do not mention refunds.</span>
         </label>
       )}
       <ErrorText>{error}</ErrorText>
@@ -43,8 +43,8 @@ function Decision({ approval, orderNumber, onDecided }) {
 
 const Message = ({ title, children }) => (
   <div className="mt-4">
-    <p className="text-sm text-slate-600">{title}</p>
-    <p className="mt-1 rounded-md bg-slate-50 p-3 break-words whitespace-pre-wrap">{children}</p>
+    <p className="text-sm text-muted">{title}</p>
+    <p className="mt-1 rounded-xl bg-soft p-3 break-words whitespace-pre-wrap">{children}</p>
   </div>
 );
 
@@ -56,8 +56,8 @@ export default function ApprovalCard({ approval, delayCase, orderNumber, onDecid
       {delayCase && (
         <>
           <p className="flex flex-wrap justify-between gap-2">
-            <Link to={`/cases/${delayCase._id}`} className="font-medium text-brand underline">{orderNumber}, {fullName(delayCase.customer)}</Link>
-            <span className="text-sm text-slate-600">Written {dateTime(createdAt)}</span>
+            <Link to={`/cases/${delayCase._id}`} className="font-medium text-link underline">{orderNumber}, {fullName(delayCase.customer)}</Link>
+            <span className="text-sm text-muted">Written {dateTime(createdAt)}</span>
           </p>
           <div className="mt-3">
             <Details
@@ -72,13 +72,15 @@ export default function ApprovalCard({ approval, delayCase, orderNumber, onDecid
           {delayCase.investigation?.summary && <p className="mt-3">What the agent found: {delayCase.investigation.summary}</p>}
         </>
       )}
-      <p className="mt-3 text-sm text-slate-600">Why it needs approval: {reasons.map((reason) => REASONS[reason].toLowerCase()).join('; ')}</p>
-      <Message title={language === 'en' ? 'Message to the customer' : `Message to the customer, in ${LANGUAGES[language]}`}>{draft}</Message>
-      {language !== 'en' && english && <Message title="The same message in English">{english}</Message>}
+      <p className="mt-3 text-sm text-muted">Why it needs approval: {reasons.map((reason) => REASONS[reason].toLowerCase()).join('; ')}</p>
+      <div className={language !== 'en' && english ? 'grid grid-cols-1 gap-x-5 xl:grid-cols-2' : ''}>
+        <Message title={language === 'en' ? 'Message to the customer' : `Message to the customer, in ${LANGUAGES[language]}`}>{draft}</Message>
+        {language !== 'en' && english && <Message title="The same message in English">{english}</Message>}
+      </div>
       {editedText && <Message title="Changed by staff to">{editedText}</Message>}
       {status === 'pending' ? (
         <>
-          {holdingMessageDueAt && <p className="mt-3 text-sm text-slate-600">If nobody decides, a holding message goes out after {dateTime(holdingMessageDueAt)}.</p>}
+          {holdingMessageDueAt && <p className="mt-3 text-sm text-muted">If nobody decides, a holding message goes out after {dateTime(holdingMessageDueAt)}.</p>}
           <Decision approval={approval} orderNumber={orderNumber} onDecided={onDecided} />
         </>
       ) : (

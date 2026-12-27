@@ -1,22 +1,21 @@
 import { useCallback, useState } from 'react';
 import { getMetrics } from '../api/admin.js';
 import { Card, ErrorText, Pills } from '../components/ui.jsx';
+import { percent } from '../format.js';
 import { useLoad } from '../hooks/useLoad.js';
 
 const PERIODS = [[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days'], [0, 'Everything']];
 const REVIEW = { decisions: 100, unchanged: 0.95 };
 
 const add = (counts) => Object.values(counts).reduce((sum, count) => sum + count, 0);
-// Rounded down, so 94.9% never looks like the 95% target.
-const percent = (part, whole) => (whole ? `${Math.floor((part / whole) * 100)}%` : 'None yet');
 const dollars = (amount) => `$${amount.toFixed(amount > 0 && amount < 1 ? 3 : 2)}`;
 
 const Figure = ({ title, value, about, rows }) => (
   <Card>
-    <h2 className="text-slate-600">{title}</h2>
+    <h2 className="text-muted">{title}</h2>
     <p className="mt-1 text-3xl font-semibold">{value}</p>
-    <p className="mt-1 text-sm text-slate-600">{about}</p>
-    <dl className="mt-4 divide-y divide-slate-200 border-t border-slate-200 text-sm">
+    <p className="mt-1 text-sm text-muted">{about}</p>
+    <dl className="mt-4 divide-y divide-line border-t border-line text-sm">
       {rows.map(([label, count]) => (
         <div key={label} className="flex justify-between gap-4 py-2">
           <dt>{label}</dt>
@@ -41,7 +40,7 @@ export default function Results() {
 
   return (
     <section>
-      <h1 className="mb-4 text-xl font-semibold">Results and costs</h1>
+      <h1 className="title mb-4">Results and costs</h1>
       <Pills options={PERIODS} value={days} onChange={setDays} />
       <ErrorText>{error}</ErrorText>
       {!data && !error && <p className="mt-6">Loading…</p>}
@@ -84,7 +83,7 @@ export default function Results() {
               ]}
             />
           </div>
-          <p className="mt-6 text-sm text-slate-600">{reviewText(data.allDecisions)}</p>
+          <p className="mt-6 text-sm text-muted">{reviewText(data.allDecisions)}</p>
         </>
       )}
     </section>

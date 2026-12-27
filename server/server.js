@@ -18,6 +18,7 @@ import jobRoutes from './routes/job.routes.js';
 import metricsRoutes from './routes/metrics.routes.js';
 import orderRoutes from './routes/order.routes.js';
 import settingsRoutes from './routes/settings.routes.js';
+import shipmentRoutes from './routes/shipment.routes.js';
 import ticketRoutes from './routes/ticket.routes.js';
 import userRoutes from './routes/user.routes.js';
 import webhookRoutes from './routes/webhook.routes.js';
@@ -47,6 +48,7 @@ app.use('/api/incidents', staffOnly, incidentRoutes);
 app.use('/api/metrics', staffOnly, metricsRoutes);
 app.use('/api/settings', staffOnly, settingsRoutes);
 app.use('/api/orders', staffOnly, orderRoutes);
+app.use('/api/shipments', staffOnly, shipmentRoutes);
 app.use('/api/tickets', staffOnly, ticketRoutes);
 app.use('/api/users', staffOnly, userRoutes);
 

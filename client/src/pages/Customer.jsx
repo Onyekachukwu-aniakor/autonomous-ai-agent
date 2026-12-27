@@ -26,8 +26,8 @@ function Updates({ customer, onSave }) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 flex-1 basis-64">
           <h2 className="font-semibold">Delivery updates</h2>
-          <p className="text-slate-600">{on ? 'On. The agent may write to this customer about late parcels.' : 'Off. The agent does not write to this customer.'}</p>
-          {updatesChangedAt && <p className="text-sm text-slate-600">Last changed {dateTime(updatesChangedAt)}{updatesChangedBy && ` by ${updatesChangedBy.name}`}.</p>}
+          <p className="text-muted">{on ? 'On. The agent may write to this customer about late parcels.' : 'Off. The agent does not write to this customer.'}</p>
+          {updatesChangedAt && <p className="text-sm text-muted">Last changed {dateTime(updatesChangedAt)}{updatesChangedBy && ` by ${updatesChangedBy.name}`}.</p>}
         </div>
         <Button look={on ? 'danger' : 'plain'} disabled={busy} onClick={change}>{on ? 'Stop updates' : 'Start updates'}</Button>
       </div>
@@ -66,7 +66,7 @@ function DetailsForm({ customer, onSave }) {
             <select name="language" defaultValue={customer.language} className={inputStyle}>
               {Object.entries(languages).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
             </select>
-            <span className="mt-1 block text-sm text-slate-600">Used from the next new message, once the language is ticked in Settings.</span>
+            <span className="mt-1 block text-sm text-muted">Used from the next new message, once the language is ticked in Settings.</span>
           </label>
           <Field key={key('timeZone')} label="Time zone" list="time-zones" {...box('timeZone')} hint="Used for quiet hours." />
           <datalist id="time-zones">{TIME_ZONES.map((zone) => <option key={zone} value={zone} />)}</datalist>
@@ -92,7 +92,7 @@ function DeleteData({ customer, onDelete }) {
   return (
     <Card>
       <h2 className="font-semibold">Delete personal data</h2>
-      <p className="text-slate-600">
+      <p className="text-muted">
         For a customer who asks for it. This removes their name, email, tickets and messages for good, and closes their open cases. Order numbers, amounts and results stay for your records.
       </p>
       {typed === null ? (
@@ -118,7 +118,7 @@ function Deleted({ customer: { erasedAt, erasedBy, erasedEmailIds } }) {
       {erasedBy && erasedEmailIds?.length > 0 && (
         <>
           <p className="mt-3">Resend deletes its own copies within 30 days. If the customer wants them gone sooner, ask Resend’s support team for a legal erasure and give them these email IDs:</p>
-          <ul className="mt-2 text-sm text-slate-600">{erasedEmailIds.map((id) => <li key={id}>{id}</li>)}</ul>
+          <ul className="mt-2 text-sm text-muted">{erasedEmailIds.map((id) => <li key={id}>{id}</li>)}</ul>
         </>
       )}
     </Card>
@@ -128,7 +128,7 @@ function Deleted({ customer: { erasedAt, erasedBy, erasedEmailIds } }) {
 const Rows = ({ title, empty, items, children }) => (
   <>
     <h2 className="mt-8 mb-3 text-lg font-semibold">{title}</h2>
-    {items.length ? <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">{items.map(children)}</ul> : <p className="text-slate-600">{empty}</p>}
+    {items.length ? <ul className="panel divide-y divide-line overflow-hidden">{items.map(children)}</ul> : <p className="text-muted">{empty}</p>}
   </>
 );
 
@@ -151,9 +151,9 @@ export default function Customer() {
   const { customer, orders, cases, tickets } = data;
   return (
     <section>
-      <Link to="/customers" className="text-brand underline">All customers</Link>
+      <Link to="/customers" className="text-link underline">All customers</Link>
       <ErrorText>{error}</ErrorText>
-      <h1 className="my-4 text-xl font-semibold break-words">{fullName(customer)}</h1>
+      <h1 className="title my-4 break-words">{fullName(customer)}</h1>
       <div className="space-y-4">
         {customer.erasedAt ? (
           <Deleted customer={customer} />
@@ -172,7 +172,7 @@ export default function Customer() {
           <li key={order._id} className="px-4 py-3">
             <p className="flex flex-wrap justify-between gap-2"><span className="font-medium">{order.orderNumber}</span><span>{pounds(order.totalPence)}</span></p>
             {order.parcels.map((parcel) => (
-              <p key={parcel._id} className="text-sm break-words text-slate-600">{parcel.trackingNumber}: {PARCELS[parcel.status].toLowerCase()}. Promised {calendarDate(parcel.promisedDate)}.</p>
+              <p key={parcel._id} className="text-sm break-words text-muted">{parcel.trackingNumber}: {PARCELS[parcel.status].toLowerCase()}. Promised {calendarDate(parcel.promisedDate)}.</p>
             ))}
           </li>
         )}

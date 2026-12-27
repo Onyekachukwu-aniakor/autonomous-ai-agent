@@ -13,8 +13,8 @@ export default function Cases() {
   const { data, error, filters, page, pages, show } = useList(listCases, DEFAULTS);
   return (
     <section>
-      <h1 className="text-xl font-semibold">Cases</h1>
-      <p className="mt-1 mb-4 text-slate-600">One for each late delivery.</p>
+      <h1 className="title">Late parcels</h1>
+      <p className="mt-1 mb-4 text-muted">One case for each late parcel, with what the agent has done.</p>
       {/* A search looks at closed cases too. */}
       <Search value={filters.search} hint="Order number, tracking number, name or email" onSearch={(search) => show({ ...DEFAULTS, search, status: search ? '' : 'open' })} />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">

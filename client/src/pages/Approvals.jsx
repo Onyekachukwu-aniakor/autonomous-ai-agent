@@ -26,13 +26,13 @@ export default function Approvals() {
 
   return (
     <section>
-      <h1 className="text-xl font-semibold">Approvals</h1>
-      <p className="mt-1 mb-4 text-slate-600">Messages the agent has written that need a decision before they are sent.</p>
+      <h1 className="title">Approvals</h1>
+      <p className="mt-1 mb-4 text-muted">Messages the agent has written that need a decision before they are sent.</p>
       <Pills options={FILTERS} value={filters.status} onChange={(status) => show({ status })} />
-      <p role="status" className={done && 'mt-4 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-emerald-900'}>{done}</p>
+      <p role="status" className={done && 'mt-4 rounded-2xl border border-good bg-good-soft px-4 py-2 text-good'}>{done}</p>
       <ErrorText>{error}</ErrorText>
       {!data && !error && <p className="mt-6">Loading…</p>}
-      {data?.items.length === 0 && <p className="mt-6 text-slate-600">{filters.status === 'pending' ? 'Nothing is waiting for approval.' : 'There are none here.'}</p>}
+      {data?.items.length === 0 && <p className="mt-6 text-muted">{filters.status === 'pending' ? 'Nothing is waiting for approval.' : 'There are none here.'}</p>}
       <div className="mt-4 space-y-4">
         {data?.items.map((approval) => (
           <ApprovalCard key={approval._id} approval={approval} delayCase={approval.delayCase} orderNumber={approval.delayCase.order.orderNumber} onDecided={decided} />

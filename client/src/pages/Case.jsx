@@ -14,7 +14,7 @@ const SENT = { pending: 'Waiting to be sent', sent: 'Sent', cancelled: 'Not sent
 const Section = ({ title, empty, items, children }) => (
   <>
     <h2 className="mt-8 mb-3 text-lg font-semibold">{title}</h2>
-    {items.length ? children : <p className="text-slate-600">{empty}</p>}
+    {items.length ? children : <p className="text-muted">{empty}</p>}
   </>
 );
 
@@ -44,15 +44,15 @@ export default function Case() {
 
   return (
     <section>
-      <Link to="/cases" className="text-brand underline">All cases</Link>
+      <Link to="/cases" className="text-link underline">All late parcels</Link>
       <ErrorText>{error}</ErrorText>
       <div className="mt-4 flex flex-wrap items-center gap-4">
-        <h1 className="text-xl font-semibold">{order.orderNumber}, {fullName(customer)}</h1>
-        <span className="rounded-full bg-slate-200 px-3 py-1 text-sm font-medium">{caseState(delayCase)}</span>
+        <h1 className="title">{order.orderNumber}, {fullName(customer)}</h1>
+        <span className="rounded-full bg-soft px-3 py-1 text-sm font-medium">{caseState(delayCase)}</span>
       </div>
-      <p className="mb-4 text-slate-600">
+      <p className="mb-4 text-muted">
         {customer.erasedAt ? 'This customer’s personal data has been deleted.' : `${customer.email}. ${customer.acceptsUpdates ? `Language: ${LANGUAGES[customer.language] ?? customer.language}.` : 'This customer has asked for no updates, so the agent does not write to them.'}`}{' '}
-        <Link to={`/customers/${customer._id}`} className="text-brand underline">Customer details</Link>
+        <Link to={`/customers/${customer._id}`} className="text-link underline">Customer details</Link>
       </p>
 
       <Card>
@@ -69,13 +69,13 @@ export default function Case() {
           ]}
         />
         {investigation?.summary && <p className="mt-4">What the agent found: {investigation.summary}</p>}
-        {incident && <p className="mt-4">Part of a <Link to={`/incidents/${incident._id}`} className="text-brand underline">shared incident in {incident.location}</Link>.</p>}
+        {incident && <p className="mt-4">Part of a <Link to={`/incidents/${incident._id}`} className="text-link underline">shared incident in {incident.location}</Link>.</p>}
         <ErrorText>{actionError}</ErrorText>
         <div className="mt-4 flex flex-wrap gap-3">
-          {delayCase.ticketId && <Link to={`/tickets/${delayCase.ticketId}`} className="rounded-md bg-brand px-4 py-2 font-medium text-white hover:bg-brand-dark">Open the ticket</Link>}
+          {delayCase.ticketId && <Link to={`/tickets/${delayCase.ticketId}`} className="rounded-xl bg-brand px-4 py-2 font-medium text-on-brand hover:bg-brand-dark">Open the ticket</Link>}
           {status === 'open' && stage !== 'with_staff' && <Button look="plain" disabled={busy} onClick={takeOver}>Take over from the agent</Button>}
         </div>
-        {status === 'open' && delayCase.ticketId && <p className="mt-3 text-sm text-slate-600">To write to the customer or close this case, use the ticket. Marking it as solved closes the case.</p>}
+        {status === 'open' && delayCase.ticketId && <p className="mt-3 text-sm text-muted">To write to the customer or close this case, use the ticket. Marking it as solved closes the case.</p>}
       </Card>
 
       <Section title="Approvals" empty="None yet." items={approvals}>
@@ -89,9 +89,9 @@ export default function Case() {
               <Card>
                 <p className="flex flex-wrap justify-between gap-2 text-sm">
                   <span className="font-medium">{MESSAGES[messageType]}: {SENT[state].toLowerCase()}</span>
-                  <span className="text-slate-600">{state === 'sent' ? dateTime(sentAt) : state === 'pending' && `From ${dateTime(sendAfter)}`}</span>
+                  <span className="text-muted">{state === 'sent' ? dateTime(sentAt) : state === 'pending' && `From ${dateTime(sendAfter)}`}</span>
                 </p>
-                {reason && <p className="mt-1 text-sm text-slate-600">{reason}</p>}
+                {reason && <p className="mt-1 text-sm text-muted">{reason}</p>}
                 <p className="mt-2 break-words whitespace-pre-wrap">{payload.text}</p>
               </Card>
             </li>
@@ -100,27 +100,27 @@ export default function Case() {
       </Section>
 
       <Section title="Parcel history" empty="The carrier has not scanned it yet." items={events}>
-        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <ul className="panel divide-y divide-line overflow-hidden">
           {events.map((event) => (
             <li key={event.eventId} className="flex flex-wrap justify-between gap-2 px-4 py-3">
               <span>{event.description ?? PARCELS[event.status]}{event.location && `, ${event.location}`}</span>
-              <span className="text-sm text-slate-600">{dateTime(event.occurredAt)}</span>
+              <span className="text-sm text-muted">{dateTime(event.occurredAt)}</span>
             </li>
           ))}
         </ul>
       </Section>
 
       <Section title="Work by the agent" empty="It has not looked at this case yet." items={runs}>
-        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <ul className="panel divide-y divide-line overflow-hidden">
           {runs.map((run) => (
             <li key={run._id} className="px-4 py-3">
               <p className="flex flex-wrap justify-between gap-2">
                 <span>{words(run.status)}, ${run.costUsd.toFixed(3)}</span>
-                <span className="text-sm text-slate-600">{dateTime(run.startedAt ?? run.createdAt)}</span>
+                <span className="text-sm text-muted">{dateTime(run.startedAt ?? run.createdAt)}</span>
               </p>
-              {run.error && <p className="text-sm text-amber-900">{run.status === 'completed' ? 'Finished without Claude' : 'Problem'}: {run.error}</p>}
+              {run.error && <p className="text-sm text-warn">{run.status === 'completed' ? 'Finished without Claude' : 'Problem'}: {run.error}</p>}
               {run.steps.length > 0 && (
-                <ul className="mt-1 list-disc pl-5 text-sm text-slate-600">
+                <ul className="mt-1 list-disc pl-5 text-sm text-muted">
                   {run.steps.map((step, i) => <li key={i}>{words(step.name)}{step.detail && `: ${step.detail}`}</li>)}
                 </ul>
               )}

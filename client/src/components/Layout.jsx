@@ -1,38 +1,91 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { getWaiting } from '../api/admin.js';
 import { logout } from '../api/auth.js';
 import { useAuth } from '../context/auth.js';
 import { WaitingContext } from '../context/waiting.js';
+import { initials } from '../format.js';
 import { useLoad } from '../hooks/useLoad.js';
 import EmailNotice from './EmailNotice.jsx';
+import Icon from './Icon.jsx';
+import LookSwitch from './LookSwitch.jsx';
 
-const navStyle = ({ isActive }) =>
-  `block rounded-md px-3 py-3 lg:p-0 ${isActive ? 'bg-teal-50 font-medium text-brand lg:bg-transparent' : 'text-slate-600 hover:text-brand'}`;
+// `small` is for the top bar, where it shares a phone's width with the theme and the menu.
+function Logo({ small }) {
+  return (
+    <Link to="/" className={`flex min-w-0 items-center rounded-xl leading-tight font-semibold ${small ? 'gap-2 text-xs sm:text-base' : 'gap-3 p-2'}`}>
+      <svg viewBox="0 0 38 38" aria-hidden="true" className="size-9 shrink-0">
+        <rect width="38" height="38" rx="11" fill="var(--van)" />
+        <path d="M9 15l10-5 10 5v10l-10 5-10-5z" fill="#fff" />
+        <path d="M9 15l10 5 10-5M19 20v10" stroke="var(--van)" strokeWidth="2" fill="none" />
+      </svg>
+      <span className={small ? 'max-w-24 sm:max-w-none' : ''}>AI Delivery Delay Agent</span>
+    </Link>
+  );
+}
 
 function Count({ value, label }) {
   if (!value) return null;
-  return <span aria-label={`${value} ${label}`} className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">{value}</span>;
+  return <span aria-label={`${value} ${label}`} className="ml-auto rounded-full bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn">{value}</span>;
 }
 
-function MenuLink({ to, count, countLabel, children }) {
+function MenuLink({ to, icon, count, countLabel, children }) {
   return (
-    <NavLink to={to} className={navStyle}>
+    <NavLink to={to} end={to === '/'} className="mb-0.5 flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium">
+      <Icon name={icon} />
       {children}
       <Count value={count} label={countLabel} />
     </NavLink>
   );
 }
 
-function MenuButton({ open, count, onClick, ref }) {
-  const label = open ? 'Close menu' : count > 0 ? `Menu, ${count} waiting` : 'Menu';
+function Search() {
+  const navigate = useNavigate();
+  function submit(event) {
+    event.preventDefault();
+    const { find } = event.currentTarget.elements;
+    navigate(`/parcels?${new URLSearchParams({ search: find.value.trim() })}`);
+    event.currentTarget.reset();
+  }
   return (
-    <button ref={ref} type="button" onClick={onClick} aria-label={label} aria-expanded={open} aria-controls="main-menu" className="-mr-2 ml-auto flex min-h-11 min-w-11 cursor-pointer items-center justify-end gap-2 rounded-md px-2 text-slate-700 hover:text-brand lg:hidden">
-      {!open && <Count value={count} label="waiting in the menu" />}
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-        <path d={open ? 'M6 6l12 12M18 6L6 18' : 'M4 6h16M4 12h16M4 18h16'} />
-      </svg>
-    </button>
+    <form onSubmit={submit} className="order-last flex h-11 basis-full items-center gap-2 rounded-2xl border border-line bg-card px-3 text-muted focus-within:border-brand lg:order-none lg:max-w-md lg:flex-1 lg:basis-0">
+      <Icon name="find" />
+      <input name="find" type="search" required minLength={2} maxLength={100} aria-label="Find a parcel" placeholder="Find an order or customer" className="min-w-0 flex-1 bg-transparent text-ink outline-none" />
+    </form>
+  );
+}
+
+// The menu down the side. Below 1024 px it slides in from the menu button.
+function Side({ user, data, open, onClose, onLeave }) {
+  return (
+    <div className={`side fixed inset-y-0 left-0 z-40 flex w-[min(18rem,86vw)] flex-col overflow-y-auto p-3 transition-[translate,visibility] duration-200 lg:visible lg:sticky lg:top-0 lg:h-screen lg:w-62 lg:translate-x-0 ${open ? 'visible shadow-2xl' : 'invisible -translate-x-full'}`}>
+      <div className="mb-3 flex items-center">
+        <Logo />
+        <button type="button" onClick={onClose} aria-label="Close" className="ml-auto grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl lg:hidden"><Icon name="close" /></button>
+      </div>
+      <nav id="main-menu" aria-label="Main menu">
+        <MenuLink to="/" icon="home">Dashboard</MenuLink>
+        <MenuLink to="/approvals" icon="check" count={data?.approvals} countLabel="waiting">Approvals</MenuLink>
+        <MenuLink to="/tickets" icon="chat" count={data?.tickets} countLabel="need a reply">Tickets</MenuLink>
+        <MenuLink to="/parcels" icon="box">Parcels</MenuLink>
+        <MenuLink to="/cases" icon="clock">Late parcels</MenuLink>
+        <MenuLink to="/customers" icon="people">Customers</MenuLink>
+        {user.role === 'admin' && <MenuLink to="/add-orders" icon="plus">Add many parcels</MenuLink>}
+        <MenuLink to="/incidents" icon="cloud">Incidents</MenuLink>
+        <hr className="mx-2 my-3 border-(--side-line)" />
+        <MenuLink to="/results" icon="chart">Results</MenuLink>
+        <MenuLink to="/settings" icon="gear">Settings</MenuLink>
+        {user.role === 'admin' && <MenuLink to="/staff" icon="badge">Staff</MenuLink>}
+        <MenuLink to="/status" icon="pulse" count={data?.problems} countLabel="kinds of problem">Status</MenuLink>
+      </nav>
+      <div className="mt-auto flex items-center gap-2 pt-4">
+        <Link to="/account" className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-sm">
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-tint font-semibold text-link">{initials(user.name)}</span>
+          <span className="min-w-0"><span className="block truncate font-semibold">{user.name}</span>{user.role === 'admin' ? 'Admin' : 'Staff'}</span>
+        </Link>
+        <button type="button" onClick={onLeave} aria-label="Log out" title="Log out" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl"><Icon name="out" /></button>
+      </div>
+    </div>
   );
 }
 
@@ -47,17 +100,17 @@ export default function Layout() {
   const [menuPage, setMenuPage] = useState(null);
   const menuOpen = menuPage === pageKey;
   const menuButton = useRef(null);
+  const closeMenu = useCallback(() => {
+    setMenuPage(null);
+    menuButton.current?.focus();
+  }, []);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
-    function closeOnEscape(event) {
-      if (event.key !== 'Escape') return;
-      setMenuPage(null);
-      menuButton.current?.focus();
-    }
+    const closeOnEscape = (event) => event.key === 'Escape' && closeMenu();
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [menuOpen]);
+  }, [menuOpen, closeMenu]);
 
   async function leave() {
     try {
@@ -69,54 +122,35 @@ export default function Layout() {
   }
 
   const waiting = (data?.approvals ?? 0) + (data?.tickets ?? 0) + (data?.problems ?? 0);
-  const account = user && (
-    <>
-      <Link to="/account" className="min-w-0 py-3 break-words hover:text-brand lg:py-0">{user.name}</Link>
-      <button type="button" onClick={leave} className="shrink-0 cursor-pointer py-3 text-brand underline lg:py-0">Log out</button>
-    </>
-  );
-
+  const label = menuOpen ? 'Close menu' : waiting > 0 ? `Menu, ${waiting} waiting` : 'Menu';
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-5xl px-4 py-2 lg:py-4">
-          <div className="flex items-center gap-x-3">
-            <Link to="/" className="py-2 font-semibold sm:text-lg text-brand hover:text-brand-dark">
-              AI Delivery Delay Agent
-            </Link>
-            <MenuButton ref={menuButton} open={menuOpen} count={waiting} onClick={() => setMenuPage(menuOpen ? null : pageKey)} />
-            {user && <div className="ml-auto hidden min-w-0 items-center gap-4 text-sm lg:flex">{account}</div>}
-          </div>
-          <nav id="main-menu" aria-label="Main menu" className={`${!menuOpen ? 'hidden lg:flex' : 'flex'} flex-col lg:mt-3 lg:flex-row lg:flex-wrap lg:gap-x-5 lg:gap-y-2`}>
-            {user && (
-              <>
-                <MenuLink to="/approvals" count={data?.approvals} countLabel="waiting">Approvals</MenuLink>
-                <MenuLink to="/tickets" count={data?.tickets} countLabel="need a reply">Tickets</MenuLink>
-                <MenuLink to="/cases">Cases</MenuLink>
-                <MenuLink to="/customers">Customers</MenuLink>
-                {user.role === 'admin' && <MenuLink to="/add-orders">Add orders</MenuLink>}
-                <MenuLink to="/incidents">Incidents</MenuLink>
-                <MenuLink to="/results">Results</MenuLink>
-                <MenuLink to="/settings">Settings</MenuLink>
-                {user.role === 'admin' && <MenuLink to="/staff">Staff</MenuLink>}
-              </>
-            )}
-            <MenuLink to="/status" count={data?.problems} countLabel="kinds of problem">Status</MenuLink>
-            {user && <div className="mt-2 flex items-center justify-between gap-4 border-t border-slate-200 px-3 pt-1 lg:hidden">{account}</div>}
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto max-w-5xl px-4 py-6 wrap-anywhere lg:py-8">
-        {data?.offSwitch && (
-          <p className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-900">
-            The agent is switched off, so it sends nothing to customers. Approved messages wait until it is switched on in <Link to="/settings" className="underline">Settings</Link>.
-          </p>
-        )}
-        <EmailNotice mode={data?.emailMode} />
-        <WaitingContext value={{ data, reload }}>
-          <Outlet />
-        </WaitingContext>
-      </main>
+    <div className={`min-h-screen ${user ? 'lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]' : ''}`}>
+      {user && <Side user={user} data={data} open={menuOpen} onClose={closeMenu} onLeave={leave} />}
+      {menuOpen && <div aria-hidden="true" onClick={closeMenu} className="fixed inset-0 z-30 bg-black/50 lg:hidden" />}
+      <div className="min-w-0">
+        <header className="mx-auto flex max-w-[85rem] flex-wrap items-center gap-x-2 gap-y-3 px-4 py-4 sm:gap-x-3 sm:px-6 lg:px-9">
+          <div className={`min-w-0 ${user ? 'lg:hidden' : ''}`}><Logo small /></div>
+          {user && <Search />}
+          <div className="ml-auto"><LookSwitch /></div>
+          {user && (
+            <button ref={menuButton} type="button" onClick={() => setMenuPage(menuOpen ? null : pageKey)} aria-label={label} aria-expanded={menuOpen} aria-controls="main-menu" className="relative grid size-11 cursor-pointer place-items-center rounded-2xl border border-line bg-card hover:border-brand lg:hidden">
+              <Icon name="menu" />
+              {waiting > 0 && <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 min-w-5 rounded-full bg-brand px-1 text-center text-xs leading-5 font-semibold text-on-brand">{waiting}</span>}
+            </button>
+          )}
+        </header>
+        <main className="mx-auto max-w-[85rem] px-4 pt-1 pb-10 wrap-anywhere sm:px-6 lg:px-9">
+          {data?.offSwitch && (
+            <p className="mb-4 rounded-2xl border border-bad bg-bad-soft px-4 py-2 text-sm text-bad">
+              The agent is switched off, so it sends nothing to customers. Approved messages wait until it is switched on in <Link to="/settings" className="underline">Settings</Link>.
+            </p>
+          )}
+          <EmailNotice mode={data?.emailMode} />
+          <WaitingContext value={{ data, reload }}>
+            <Outlet />
+          </WaitingContext>
+        </main>
+      </div>
     </div>
   );
 }
