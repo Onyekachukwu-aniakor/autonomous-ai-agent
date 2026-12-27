@@ -25,7 +25,8 @@ export function checkLiveAddress(liveUri, testUri) {
 // What the live database takes from the test one: how to work, and who may log in.
 export async function readSetup() {
   const settings = await Settings.findById('global').select('-_id -__v -createdAt -updatedAt -updatedBy -liveData').lean();
-  const admins = await User.find({ role: 'admin', active: true }).select('+passwordHash -_id -__v -createdAt -updatedAt').lean();
+  // Logins made before the "active" field existed do not have it, and still work.
+  const admins = await User.find({ role: 'admin', active: { $ne: false } }).select('+passwordHash -_id -__v -createdAt -updatedAt').lean();
   if (!admins.length) throw new Error('The test database has no active admin to copy');
   return { settings: settings ?? {}, admins };
 }

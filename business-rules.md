@@ -95,7 +95,7 @@ Used when Claude is unavailable or its draft fails the fact check.
 
 ### Other languages
 
-Supported besides English: French (`fr`), Igbo (`ig`), Hausa (`ha`) and Yoruba (`yo`). The wording below is a draft. A fluent speaker must check each language before it is used with real customers. Until then, and for any other language, customers get English. An admin records a checked language in the `checkedLanguages` setting. A fluent speaker checked the Igbo wording on 26 December 2026 and chose "ngwaahịa", not "ngwongwo", for the goods.
+Supported besides English: French (`fr`), Igbo (`ig`), Hausa (`ha`) and Yoruba (`yo`). Fluent speakers have confirmed the wording below. After a change, a fluent speaker must check each language before it is used with real customers. Until then, and for any other language, customers get English. An admin records a checked language in the `checkedLanguages` setting. A fluent speaker checked the Igbo wording on 26 December 2026 and chose "ngwaahịa", not "ngwongwo", for the goods.
 
 Staff see an English version beside every message in another language, so they can approve what they understand. Ticket notes are always in English.
 

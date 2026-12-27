@@ -38,6 +38,14 @@ describe('the live database', () => {
     expect(await Customer.countDocuments()).toBe(0);
   });
 
+  it('copies an admin whose login is older than the "active" and session fields', async () => {
+    await User.collection.insertOne({ ...admin });
+    const setup = await readSetup();
+    await User.deleteMany({});
+    expect(await writeSetup(setup)).toEqual({ adminsAdded: 1 });
+    expect(await User.findOne()).toMatchObject({ email: 'ada@example.org', active: true, sessionVersion: 0 });
+  });
+
   it('changes nothing already there when run again', async () => {
     await writeSetup({ settings: {}, admins: [admin] });
     await Settings.updateOne({}, { offSwitch: true });

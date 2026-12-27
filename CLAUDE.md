@@ -47,7 +47,7 @@ Add any new required setting from `config/env.js` to the server project before p
 
 ### Separate live database
 
-Real customers get their own Atlas cluster (Flex, for its daily backups), in its own Atlas project. `npm run setup-live` prepares the one in `LIVE_MONGODB_URI`: indexes, settings, active admin logins and `Settings.liveData`. The switch is changing `MONGODB_URI` in the Vercel server project; `server/.env` keeps the test database. Any script that makes up data must call `refuseOnLive()` first.
+Real customers get their own Atlas cluster (free for now, so without backups; Flex later, for its daily backups), in its own Atlas project. `npm run setup-live` prepares the one in `LIVE_MONGODB_URI`: indexes, settings, active admin logins and `Settings.liveData`. The switch is changing `MONGODB_URI` in the Vercel server project; `server/.env` keeps the test database. Any script that makes up data must call `refuseOnLive()` first.
 
 ## What this is
 

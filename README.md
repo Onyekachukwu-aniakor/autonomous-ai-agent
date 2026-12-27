@@ -57,7 +57,7 @@ It shows "Up" while all is well. "Down" means the server cannot be reached or th
 
 The test database holds made-up customers, and MongoDB's free plan has no backups. Before the first real customer:
 
-1. In [MongoDB Atlas](https://cloud.mongodb.com), create a new project, then a **Flex** cluster in it ($8 to $30 a month). Choose AWS, Ireland (eu-west-1), the same region as the server, if it is offered.
+1. In [MongoDB Atlas](https://cloud.mongodb.com), create a new project, then a cluster in it. **Flex** ($8 to $30 a month) has daily backups. **Free** works too, but has none. Choose AWS, Ireland (eu-west-1), the same region as the server, if it is offered.
 2. Create a database user with a long password and the role "Read and write to any database". Under Network Access, allow `0.0.0.0/0`, because Vercel has no fixed address.
 3. Copy the connection string into `server/.env` as `LIVE_MONGODB_URI`, with the real password and the database name `delivery_live` after `.mongodb.net/`.
 4. In `server`, run `npm run setup-live`. It copies the settings and admin logins, never customers or orders, and is safe to run again.
